@@ -4,8 +4,13 @@ import { api, errText } from "../lib/api";
 import type { NodeKind, Settings, TreeNode } from "../lib/types";
 import { findNode } from "../lib/util";
 import { parseTheme, type Theme } from "../lib/themes";
-export type View = { type: "none" } | { type: "board"; path: string } | { type: "note"; path: string };
 
+export type View =
+  | { type: "none" }
+  | { type: "folder"; path: string }
+  | { type: "board"; path: string }
+  | { type: "note"; path: string };
+  
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
   default_mode: "block",
@@ -141,7 +146,8 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   openPath: (path, kind) => {
-    if (kind === "board") set({ view: { type: "board", path } });
+    if (kind === "board") set({ view: { type: "board", path }, peek: null });
+    else if (kind === "folder") set({ view: { type: "folder", path }, peek: null });
     else if (kind === "note" || kind === "card") set({ view: { type: "note", path }, peek: null });
   },
 

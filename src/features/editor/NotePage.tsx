@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Maximize2, X } from "lucide-react";
 import { api, errText } from "../../lib/api";
 import type { ColumnView, Meta } from "../../lib/types";
-import { basename, dirname, findNode, progressOf, stem, toLayout } from "../../lib/util";
+import { basename, dirname, findNode, progressOf, stem, toLayout, sameNote } from "../../lib/util";
 import { useApp } from "../../store/app";
 import { ProgressBar } from "../../features/board/ProgressBar";
 import { BlockEditor } from "./BlockEditor";
 import { SourceEditor } from "./SourceEditor";
+import { registerFlush } from "../../store/flush";
 
 type Mode = "block" | "source";
 interface Snap { meta: Meta; body: string }
@@ -41,14 +42,14 @@ export function NotePage({ path, compact, onClose, onExpand }: { path: string; c
   const [saving, setSaving] = useState(false);
 
   const latest = useRef<Snap>({ meta: {}, body: "" });
-  const lastSaved = useRef("");
+  const lastSaved = useRef<Snap | null>(null);
   const dirty = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const flushRef = useRef<() => Promise<void>>(async () => {});
 
   const apply = useCallback((n: Snap) => {
     latest.current = n;
-    lastSaved.current = JSON.stringify(n);
+    lastSaved.current = n;
     dirty.current = false;
     setMeta(n.meta);
     setInitial(n.body);
@@ -67,7 +68,7 @@ export function NotePage({ path, compact, onClose, onExpand }: { path: string; c
       if (!dirty.current) return;
       const snap = latest.current;
       dirty.current = false;
-      lastSaved.current = JSON.stringify(snap);
+      lastSaved.current = snap;
             // only show "Saving…" if the write is slow
       const slow = window.setTimeout(() => { if (alive) setSaving(true); }, 700);
       try {
@@ -91,12 +92,12 @@ export function NotePage({ path, compact, onClose, onExpand }: { path: string; c
       void flush();
     };
   }, [path, apply, notify]);
-
+  useEffect(() => registerFlush(() => flushRef.current()), []);
   /* pick up outside edits when we have no unsaved work */
   useEffect(() => {
     if (!ready || dirty.current) return;
     api.readNote(path).then((n) => {
-      if (!dirty.current && JSON.stringify(n) !== lastSaved.current) apply(n);
+      if (!dirty.current && !sameNote(n, lastSaved.current)) apply(n)
     }, () => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick]);

@@ -2,25 +2,48 @@ import { useEffect, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle, type ImperativePanelHandle } from "react-resizable-panels";
 import { PanelLeftOpen } from "lucide-react";
 import { api } from "../../lib/api";
-import { basename } from "../../lib/util";
 import { useApp } from "../../store/app";
 import { Sidebar } from "./Sidebar";
 import { Welcome } from "../../features/welcome/Welcome";
 import { BoardScreen } from "../../features/board/BoardScreen";
 import { NotePage } from "../../features/editor/NotePage";
 import { CardPeek } from "../../features/editor/CardPeek";
-
+import { basename, findNode, joinPath } from "../../lib/util";
+import { HubScreen } from "../hub/HubScreen";
 function Crumbs({ path, vault }: { path: string; vault: string }) {
+  const { tree, openPath, toggleExpanded } = useApp();
   const rel = path.slice(vault.length).replace(/^[\\/]+/, "");
-  const parts = rel.split(/[\\/]/).filter(Boolean).map((p) => p.replace(/\.md$/i, ""));
+  const parts = rel.split(/[\\/]/).filter(Boolean);
+  let acc = vault;
   return (
     <nav className="flex min-w-0 items-center gap-1.5 text-[13px]">
-      {parts.map((p, i) => (
-        <span key={i} className={`truncate ${i === parts.length - 1 ? "font-medium" : "text-ink3"}`}>
-          {i > 0 && <span className="mr-1.5 text-ink3">/</span>}
-          {p}
-        </span>
-      ))}
+      <button onClick={() => useApp.setState({ view: { type: "none" } })} className="shrink-0 text-ink3 hover:text-ink">
+        {basename(vault)}
+      </button>
+      {parts.map((seg, i) => {
+        acc = joinPath(acc, seg);
+        const here = acc;
+        const label = seg.replace(/\.md$/i, "");
+        const last = i === parts.length - 1;
+        return (
+          <span key={here} className="flex min-w-0 items-center gap-1.5">
+            <span className="text-ink3">/</span>
+            {last ? (
+              <span className="truncate font-medium">{label}</span>
+            ) : (
+              <button
+                className="truncate text-ink3 hover:text-ink"
+                onClick={() => {
+                  toggleExpanded(here, true);
+                  openPath(here, findNode(tree, here)?.kind ?? "folder");
+                }}
+              >
+                {label}
+              </button>
+            )}
+          </span>
+        );
+      })}
     </nav>
   );
 }
@@ -41,11 +64,8 @@ function Main({ sidebarHidden, onShowSidebar }: { sidebarHidden: boolean; onShow
       <div className="relative min-h-0 flex-1">
         {view.type === "board" && <BoardScreen key={view.path} path={view.path} />}
         {view.type === "note" && <NotePage key={view.path} path={view.path} />}
-        {view.type === "none" && (
-          <div className="flex h-full items-center px-[8vw]">
-            <p className="max-w-90 text-[15px] leading-relaxed text-ink2">Choose a note or board in the sidebar, or make a new one with the buttons above the file list.</p>
-          </div>
-        )}
+        {view.type === "folder" && <HubScreen key={view.path} path={view.path} />}
+        {view.type === "none" && <HubScreen key="root" path={vault} />}
         {view.type === "board" && <CardPeek />}
       </div>
     </div>

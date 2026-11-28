@@ -34,6 +34,7 @@ import { useApp } from "../../store/app";
 import { askConfirm, askText } from "../../store/dialog";
 import { menuContent, menuDanger, menuItem, menuSep } from "../../features/shell/menu";
 import { CardTile } from "./CardTile";
+import { flushAll } from "../../store/flush";
 
 const colId = (c: ColumnView) => `col:${c.name}`;
 const cardId = (k: CardSummary) => `card:${k.file}`;
@@ -357,9 +358,15 @@ export function BoardScreen({ path }: { path: string }) {
       notify(errText(e));
     }
   };
-  const deleteCard = async (file: string) => {
-    if (!(await askConfirm(`Delete “${file.replace(/\.md$/i, "")}”?`, "The card file is removed from disk."))) return;
+    const deleteCard = async (file: string) => {
+    const ok = await askConfirm(
+      `Move “${file.replace(/\.md$/i, "")}” to the trash?`,
+      "It goes to .kanban/trash inside your vault. Nothing is erased.",
+      "Move to trash",
+    );
+    if (!ok) return;
     try {
+      await flushAll();
       await api.deleteEntry(joinPath(path, file));
       await load();
     } catch (e) {

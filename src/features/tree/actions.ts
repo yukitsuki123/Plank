@@ -1,18 +1,41 @@
 import { api, errText } from "../../lib/api";
+import { dirname, findNode } from "../../lib/util";
 import { useApp } from "../../store/app";
 import { askText } from "../../store/dialog";
 
 export type CreateKind = "note" | "folder" | "board";
 
-export async function createIn(kind: CreateKind, dir: string, isBoardDir = false) {
+/** Where "new" goes: the selected folder, the selected board (cards only),
+ *  the folder of the open note, or the vault root. */
+export function createTarget(): { dir: string; inBoard: boolean } | null {
+  const { view, vault, tree } = useApp.getState();
+  if (!vault) return null;
+  if (view.type === "none") return { dir: vault, inBoard: false };
+  if (view.type === "folder") return { dir: view.path, inBoard: false };
+  if (view.type === "board") return { dir: view.path, inBoard: true };
+  const parent = dirname(view.path);
+  return { dir: parent, inBoard: findNode(tree, parent)?.kind === "board" };
+}
+
+export async function createIn(kind: CreateKind, dir?: string, inBoard?: boolean) {
   const app = useApp.getState();
-  const label = kind === "note" ? (isBoardDir ? "New card" : "New note") : kind === "folder" ? "New folder" : "New board";
+  const target = dir !== undefined ? { dir, inBoard: inBoard ?? findNode(app.tree, dir)?.kind === "board" } : createTarget();
+  if (!target) return;
+  if (target.inBoard && kind !== "note") {
+    app.notify("A board holds cards only. Select a folder to add a folder or a board.");
+    return;
+  }
+  const label = kind === "note" ? (target.inBoard ? "New card" : "New note") : kind === "folder" ? "New folder" : "New board";
   const name = await askText(label, { placeholder: "Name" });
   if (!name) return;
   try {
     const path =
-      kind === "note" ? await api.createNote(dir, name) : kind === "folder" ? await api.createFolder(dir, name) : await api.createBoard(dir, name);
-    app.toggleExpanded(dir, true);
+      kind === "note"
+        ? await api.createNote(target.dir, name)
+        : kind === "folder"
+          ? await api.createFolder(target.dir, name)
+          : await api.createBoard(target.dir, name);
+    app.toggleExpanded(target.dir, true);
     await app.refreshTree();
     app.openPath(path, kind === "note" ? "note" : kind === "board" ? "board" : "folder");
   } catch (e) {

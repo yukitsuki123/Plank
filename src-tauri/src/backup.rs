@@ -9,6 +9,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 pub const MANIFEST: &str = "plank-backup.json";
 const SNAP_DIR: &str = ".kanban/snapshots";
+const TRASH_DIR: &str = ".kanban/trash";
 const KEEP_SNAPSHOTS: usize = 20;
 
 fn e<T: ToString>(x: T) -> String {
@@ -21,13 +22,14 @@ pub fn export(vault: &Path, dest: &Path) -> R<u32> {
     let mut zip = ZipWriter::new(file);
     let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     let snap_root = vault.join(SNAP_DIR);
+    let trash_root = vault.join(TRASH_DIR);
     let dest_abs = dest.canonicalize().unwrap_or_else(|_| dest.to_path_buf());
 
     let mut count = 0u32;
     for entry in WalkDir::new(vault).min_depth(1) {
         let entry = entry.map_err(e)?;
         let path = entry.path();
-        if path.starts_with(&snap_root) || path.canonicalize().ok().as_deref() == Some(dest_abs.as_path()) {
+        if path.starts_with(&snap_root) || path.starts_with(&trash_root) || path.canonicalize().ok().as_deref() == Some(dest_abs.as_path()) {
             continue;
         }
         let name = path.strip_prefix(vault).map_err(e)?.to_string_lossy().replace('\\', "/");

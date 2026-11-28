@@ -55,17 +55,46 @@ pub fn default_columns() -> Vec<ColumnLayout> {
         .collect()
 }
 
+const WIN_RESERVED: [&str; 22] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3",
+    "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
+
 pub fn sanitize_name(raw: &str) -> String {
     let cleaned: String = raw
         .chars()
         .filter(|c| !c.is_control() && !"/\\:*?\"<>|".contains(*c))
         .collect();
-    let cleaned = cleaned.trim().trim_matches('.').trim().to_string();
-    if cleaned.is_empty() {
-        "Untitled".to_string()
-    } else {
-        cleaned
+    let mut cleaned = cleaned.trim().trim_matches('.').trim().to_string();
+    if cleaned.chars().count() > 120 {
+        cleaned = cleaned.chars().take(120).collect::<String>().trim().to_string();
     }
+    if cleaned.is_empty() {
+        return "Untitled".to_string();
+    }
+    let up = cleaned.to_uppercase();
+    if WIN_RESERVED.contains(&up.split('.').next().unwrap_or("")) {
+        cleaned.push('_'); // Windows cannot create a file called CON, NUL, COM1 ...
+    }
+    cleaned
+}
+
+/// `board.md` turns a folder into a board, so no note or card may use that name.
+pub fn is_reserved_stem(stem: &str) -> bool {
+    stem.trim().eq_ignore_ascii_case("board")
+}
+
+/// Name for a note or card file (without extension).
+pub fn check_file_name(raw: &str) -> R<String> {
+    let stem = sanitize_name(raw.trim().trim_end_matches(".md").trim_end_matches(".MD"));
+    if is_reserved_stem(&stem) {
+        return Err("“board” is a reserved name. Pick another one.".into());
+    }
+    Ok(stem)
+}
+
+pub fn is_board_dir(dir: &Path) -> bool {
+    dir.join(BOARD_FILE).is_file()
 }
 
 pub fn unique_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
@@ -221,6 +250,9 @@ pub fn save_layout(dir: &Path, columns: &[ColumnLayout]) -> R<()> {
 }
 
 pub fn create_board(parent: &Path, name: &str) -> R<PathBuf> {
+    if is_board_dir(parent) {
+        return Err("A board holds cards only. Create the new board in a folder instead.".into());
+    }
     let dir = unique_path(parent, &sanitize_name(name), "");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     save_layout(&dir, &default_columns())?;
@@ -230,7 +262,7 @@ pub fn create_board(parent: &Path, name: &str) -> R<PathBuf> {
 pub fn add_card(dir: &Path, column: &str, title: &str) -> R<String> {
     let mut layout = load_layout(dir)?;
     let idx = layout.iter().position(|c| c.name == column).ok_or("column not found")?;
-    let path = unique_path(dir, &sanitize_name(title), ".md");
+    let path = unique_path(dir, &check_file_name(title)?, ".md");
     let file = path.file_name().unwrap().to_string_lossy().to_string();
     let mut meta = Map::new();
     meta.insert("stage".into(), json!(column));

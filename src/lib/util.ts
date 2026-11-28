@@ -1,5 +1,5 @@
-import type { BoardView, ColumnLayout, TreeNode } from "./types";
 
+import type { BoardView, ColumnLayout, Meta, TreeNode } from "./types";
 export const sepOf = (p: string) => (p.includes("\\") && !p.includes("/") ? "\\" : "/");
 export const joinPath = (dir: string, name: string) => dir.replace(/[\\/]+$/, "") + sepOf(dir) + name;
 export const dirname = (p: string) => p.replace(/[\\/][^\\/]*$/, "") || p;
@@ -63,4 +63,16 @@ export function progressOf(body: string): { done: number; total: number; segment
     if (i + 1 === items.length || items[i + 1].indent <= it.indent) segments.push(it.done);
   });
   return { done: segments.filter(Boolean).length, total: segments.length, segments };
+}
+
+const normBody = (b: string) => b.replace(/\r\n/g, "\n").replace(/\s+$/, "");
+const stable = (v: unknown): string =>
+  JSON.stringify(v, (_k, val) =>
+    val && typeof val === "object" && !Array.isArray(val)
+      ? Object.fromEntries(Object.entries(val as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : val,
+  );
+
+export function sameNote(a: { meta: Meta; body: string }, b: { meta: Meta; body: string } | null): boolean {
+  return !!b && normBody(a.body) === normBody(b.body) && stable(a.meta) === stable(b.meta);
 }

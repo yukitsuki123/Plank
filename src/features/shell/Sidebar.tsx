@@ -3,14 +3,19 @@ import { FilePlus, FolderPlus, Settings, SquareKanban, ArrowLeftRight, PanelLeft
 import { api } from "../../lib/api";
 import { basename } from "../../lib/util";
 import { useApp } from "../../store/app";
+
 import { FileTree } from "../tree/FileTree";
-import { createIn } from "../tree/actions";
+import { createIn, createTarget } from "../tree/actions";
+
+
 const iconBtn = "flex size-7 items-center justify-center rounded-chip text-ink2 transition-colors hover:bg-sunk hover:text-ink";
 
 export function Sidebar({ onCollapse }: { onCollapse: () => void }) {
   const { vault, openVault } = useApp();
   if (!vault) return null;
-
+  const target = createTarget();
+  const inBoard = target?.inBoard ?? false;
+  const where = target ? basename(target.dir) : "";
   const switchVault = async () => {
     const dir = await open({ directory: true, multiple: false, title: "Open another vault" });
     if (typeof dir === "string") await openVault(dir);
@@ -29,9 +34,10 @@ export function Sidebar({ onCollapse }: { onCollapse: () => void }) {
       </div>
 
       <div className="flex items-center gap-0.5 px-3 pb-2">
-        <button title="New note" className={iconBtn} onClick={() => void createIn("note", vault)}><FilePlus size={15} /></button>
-        <button title="New folder" className={iconBtn} onClick={() => void createIn("folder", vault)}><FolderPlus size={15} /></button>
-        <button title="New board" className={iconBtn} onClick={() => void createIn("board", vault)}><SquareKanban size={15} /></button>
+        <button title={inBoard ? `New card in ${where}` : `New note in ${where}`} className={iconBtn} onClick={() => void createIn("note")}><FilePlus size={15} /></button>
+        <button title={inBoard ? "Boards hold cards only" : `New folder in ${where}`} disabled={inBoard} className={`${iconBtn} disabled:pointer-events-none disabled:opacity-35`} onClick={() => void createIn("folder")}><FolderPlus size={15} /></button>
+        <button title={inBoard ? "Boards hold cards only" : `New board in ${where}`} disabled={inBoard} className={`${iconBtn} disabled:pointer-events-none disabled:opacity-35`} onClick={() => void createIn("board")}><SquareKanban size={15} /></button>
+        <span className="ml-auto min-w-0 truncate pl-2 text-[12px] text-ink3" title={target?.dir}>in {where}</span>
       </div>
 
       <FileTree />

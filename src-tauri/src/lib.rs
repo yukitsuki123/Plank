@@ -132,6 +132,14 @@ fn open_vault(app: AppHandle, state: State<'_, AppState>, path: String) -> R<()>
     if !p.is_dir() {
         return Err("That folder does not exist.".into());
     }
+        if p.parent().is_none() {
+        return Err("Pick a folder, not a whole drive.".into());
+    }
+    if let Ok(home) = app.path().home_dir() {
+        if p == home {
+            return Err("Pick a folder inside your home folder, not the home folder itself.".into());
+        }
+    }
     *state.root.lock().map_err(e)? = Some(p.clone());
     start_watcher(app, &state, p)
 }
@@ -187,8 +195,7 @@ fn move_entry(state: State<'_, AppState>, path: String, new_dir: String) -> R<St
 #[tauri::command]
 fn delete_entry(state: State<'_, AppState>, path: String) -> R<()> {
     let (root, p) = inside(&state, &path)?;
-    vault::delete_entry(&root, &p)
-}
+    vault::delete_entry(&root, &p).map(|_| ())}
 
 // ---------- boards ----------
 
