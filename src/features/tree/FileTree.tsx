@@ -1,0 +1,191 @@
+import { useState, type DragEvent } from "react";
+import * as Ctx from "@radix-ui/react-context-menu";
+import { ChevronRight, FileText, Folder, FolderOpen, Pencil, SquareKanban, Trash2, FilePlus, FolderPlus } from "lucide-react";
+import { api, errText } from "../../lib/api";
+import type { NodeKind, TreeNode } from "../../lib/types";
+import { useApp } from "../../store/app";
+import { askConfirm } from "../../store/dialog";
+import { menuContent, menuDanger, menuItem, menuSep } from "../../features/shell/menu";
+import { createIn } from "./actions";
+const DRAG = "application/x-plank-path";
+
+
+
+
+
+
+async function removeNode(node: TreeNode) {
+  const what = node.kind === "folder" || node.kind === "board" ? `“${node.name}” and everything inside it` : `“${node.name}”`;
+  if (!(await askConfirm(`Delete ${what}?`, "This removes the files from disk. Make a backup first if unsure."))) return;
+  try {
+    await api.deleteEntry(node.path);
+    await useApp.getState().refreshTree();
+  } catch (e) {
+    useApp.getState().notify(errText(e));
+  }
+}
+
+async function moveTo(path: string, dir: string) {
+  const app = useApp.getState();
+  try {
+    const next = await api.moveEntry(path, dir);
+    if (next !== path) app.pathChanged(path, next);
+    app.toggleExpanded(dir, true);
+    await app.refreshTree();
+  } catch (e) {
+    app.notify(errText(e));
+  }
+}
+
+function Icon({ kind, open }: { kind: NodeKind; open: boolean }) {
+  const cls = "shrink-0 text-ink3";
+  if (kind === "board") return <SquareKanban size={15} className="shrink-0 text-accent" />;
+  if (kind === "folder") return open ? <FolderOpen size={15} className={cls} /> : <Folder size={15} className={cls} />;
+  return <FileText size={15} className={cls} />;
+}
+
+function Row({ node, depth }: { node: TreeNode; depth: number }) {
+  const { view, expanded, toggleExpanded, openPath, pathChanged, refreshTree, notify } = useApp();
+  const [renaming, setRenaming] = useState(false);
+  const [over, setOver] = useState(false);
+  const isDir = node.kind === "folder" || node.kind === "board";
+  const open = expanded.has(node.path);
+  const selected = view.type !== "none" && view.path === node.path;
+
+  const commitRename = async (value: string) => {
+    setRenaming(false);
+    const v = value.trim();
+    if (!v || v === node.name) return;
+    try {
+      const next = await api.renameEntry(node.path, v);
+      pathChanged(node.path, next);
+      await refreshTree();
+    } catch (e) {
+      notify(errText(e));
+    }
+  };
+
+  const onDrop = (e: DragEvent) => {
+    setOver(false);
+    const from = e.dataTransfer.getData(DRAG);
+    if (!isDir || !from) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void moveTo(from, node.path);
+  };
+
+  return (
+    <li>
+      <Ctx.Root>
+        <Ctx.Trigger asChild>
+          <div
+            role="treeitem"
+            aria-selected={selected}
+            aria-expanded={isDir ? open : undefined}
+            draggable={!renaming}
+            onDragStart={(e) => { e.dataTransfer.setData(DRAG, node.path); e.dataTransfer.effectAllowed = "move"; }}
+            onDragOver={(e) => { if (isDir && e.dataTransfer.types.includes(DRAG)) { e.preventDefault(); e.stopPropagation(); setOver(true); } }}
+            onDragLeave={() => setOver(false)}
+            onDrop={onDrop}
+            onClick={() => {
+              openPath(node.path, node.kind);
+            }}
+            style={{ paddingLeft: 8 + depth * 14 }}
+            className={`group mx-1.5 flex h-7 items-center gap-1.5 rounded-chip pr-2 text-[13.5px] ${
+              selected ? "bg-surface font-medium shadow-[inset_0_0_0_1px_var(--line)]" : "hover:bg-sunk"
+            } ${over ? "bg-sunk shadow-[inset_0_0_0_1.5px_var(--accent)]" : ""} ${node.kind === "card" ? "text-ink2" : ""}`}
+          >
+                        <span className="flex w-4 shrink-0 justify-center">
+              {isDir && node.children.length > 0 && (
+                <button
+                  type="button"
+                  aria-label={open ? "Collapse" : "Expand"}
+                  draggable={false}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleExpanded(node.path);
+                  }}
+                  className="flex size-4 items-center justify-center rounded-chip text-ink3 hover:bg-black/5 hover:text-ink dark:hover:bg-white/10"
+                >
+                  <ChevronRight size={13} className={`transition-transform duration-150 ${open ? "rotate-90" : ""}`} />
+                </button>
+              )}
+            </span>
+            <Icon kind={node.kind} open={open} />
+            {renaming ? (
+              <input
+                autoFocus
+                defaultValue={node.name}
+                onFocus={(e) => e.currentTarget.select()}
+                onClick={(e) => e.stopPropagation()}
+                onBlur={(e) => void commitRename(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                  if (e.key === "Escape") { e.currentTarget.value = node.name; e.currentTarget.blur(); }
+                }}
+                className="min-w-0 flex-1 rounded-chip border border-accent bg-paper px-1 text-[13.5px] outline-none"
+              />
+            ) : (
+              <span className="truncate">{node.name}</span>
+            )}
+          </div>
+        </Ctx.Trigger>
+        <Ctx.Portal>
+          <Ctx.Content className={menuContent}>
+            {isDir && (
+              <>
+                <Ctx.Item className={menuItem} onSelect={() => void createIn("note", node.path, node.kind === "board")}>
+                  <FilePlus size={14} /> {node.kind === "board" ? "New card" : "New note"}
+                </Ctx.Item>
+                {node.kind === "folder" && (
+                  <>
+                    <Ctx.Item className={menuItem} onSelect={() => void createIn("folder", node.path)}>
+                      <FolderPlus size={14} /> New folder
+                    </Ctx.Item>
+                    <Ctx.Item className={menuItem} onSelect={() => void createIn("board", node.path)}>
+                      <SquareKanban size={14} /> New board
+                    </Ctx.Item>
+                  </>
+                )}
+                <Ctx.Separator className={menuSep} />
+              </>
+            )}
+            <Ctx.Item className={menuItem} onSelect={() => setRenaming(true)}>
+              <Pencil size={14} /> Rename
+            </Ctx.Item>
+            <Ctx.Item className={`${menuItem} ${menuDanger}`} onSelect={() => void removeNode(node)}>
+              <Trash2 size={14} /> Delete
+            </Ctx.Item>
+          </Ctx.Content>
+        </Ctx.Portal>
+      </Ctx.Root>
+      {isDir && open && node.children.length > 0 && (
+        <ul role="group">
+          {node.children.map((c) => (
+            <Row key={c.path} node={c} depth={depth + 1} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+export function FileTree() {
+  const { tree, vault } = useApp();
+  return (
+    <ul
+      role="tree"
+      className="scroll min-h-0 flex-1 pb-6"
+      onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG)) e.preventDefault(); }}
+      onDrop={(e) => {
+        const from = e.dataTransfer.getData(DRAG);
+        if (from && vault) { e.preventDefault(); void moveTo(from, vault); }
+      }}
+    >
+      {tree.map((n) => (
+        <Row key={n.path} node={n} depth={0} />
+      ))}
+      {tree.length === 0 && <li className="px-4 py-3 text-[13px] leading-relaxed text-ink3">Empty vault. Add a note or a board with the buttons above.</li>}
+    </ul>
+  );
+}
