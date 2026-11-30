@@ -188,3 +188,57 @@ dialog.sheet[open]::backdrop { opacity: 1; }
 .cm-selectionBackground, .cm-focused .cm-selectionBackground { background: color-mix(in oklab, var(--accent) 28%, transparent) !important; }
 /* sidebar collapse: only animates while the toggle runs, so dragging stays instant */
 .panel-anim [data-panel] { transition: flex-grow 220ms var(--ease); }
+
+/* ---------- optional glass look ---------- */
+/* Switched by useGlass() with data-glass on <html>. No transparent native
+   window is needed: the wallpaper sits behind ordinary, translucent panels. */
+:root[data-glass="on"] body {
+  background-color: var(--paper);
+  background-image: var(--wallpaper, linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--accent) 22%, var(--paper)),
+    var(--paper) 55%,
+    color-mix(in oklab, var(--accent) 12%, var(--side))
+  ));
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* Only structural surfaces get blurred. Text, chips and canvas stay crisp. */
+:root[data-glass="on"] [data-panel],
+:root[data-glass="on"] .bg-side,
+:root[data-glass="on"] .bg-paper,
+:root[data-glass="on"] .bg-surface,
+:root[data-glass="on"] .bg-sunk,
+:root[data-glass="on"] dialog.sheet {
+  background-color: color-mix(in srgb, var(--surface) var(--glass-alpha, 78%), transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(135%);
+  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(135%);
+}
+
+:root[data-glass="on"] .bg-side {
+  background-color: color-mix(in srgb, var(--side) var(--glass-alpha, 78%), transparent);
+}
+
+:root[data-glass="on"] .bg-sunk {
+  background-color: color-mix(in srgb, var(--sunk) var(--glass-alpha, 78%), transparent);
+}
+
+:root[data-glass="on"] dialog.sheet {
+  border-color: color-mix(in srgb, var(--line-2) 70%, transparent);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+/* If the browser cannot blur, keep the wallpaper readable through a tint. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-glass="on"] [data-panel],
+  :root[data-glass="on"] .bg-side,
+  :root[data-glass="on"] .bg-paper,
+  :root[data-glass="on"] .bg-surface,
+  :root[data-glass="on"] .bg-sunk,
+  :root[data-glass="on"] dialog.sheet {
+    background-color: color-mix(in srgb, var(--surface) 92%, transparent);
+  }
+}

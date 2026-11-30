@@ -9,17 +9,22 @@ export type View =
   | { type: "none" }
   | { type: "folder"; path: string }
   | { type: "board"; path: string }
-  | { type: "note"; path: string };
-  
+  | { type: "note"; path: string }
+  | { type: "drawing"; path: string };
+
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
   default_mode: "block",
   editor_font_size: 17,
-   ui_font: "schibsted",
+  ui_font: "schibsted",
   write_font: "newsreader",
   last_vault: null,
   light_theme: "plank-light",
   dark_theme: "plank-dark",
+  glass: false,
+  glass_blur: 14,
+  glass_alpha: 78,
+  wallpaper: null,
 };
 
 interface AppState {
@@ -27,7 +32,7 @@ interface AppState {
   ready: boolean;
   vault: string | null;
   tree: TreeNode[];
-  view: View | { type: "drawing"; path: string };
+  view: View;
   peek: string | null;
   tick: number;
   toast: { id: number; text: string } | null;

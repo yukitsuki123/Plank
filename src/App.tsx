@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useApp } from "./store/app";
 import { useTheme } from "./hooks/useTheme";
+import { useGlass } from "./hooks/useGlass";
 import { Shell } from "./features/shell/Shell";
 import { DialogHost, Toast } from "./features/shell/DialogHost";
 import { SettingsWindow } from "./features/settings/SettingsWindow";
@@ -10,10 +11,11 @@ const inTauri = "__TAURI_INTERNALS__" in window;
 
 export default function App() {
   const role = inTauri && getCurrentWindow().label === "settings" ? "settings" : "main";
-  const init = useApp((s:any) => s.init);
-  const ready = useApp((s:any) => s.ready);
+  const init = useApp((s) => s.init);
+  const ready = useApp((s) => s.ready);
   const [failed, setFailed] = useState(false);
   useTheme();
+  useGlass();
 
   useEffect(() => {
     if (!inTauri) return;

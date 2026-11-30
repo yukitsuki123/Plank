@@ -1,8 +1,8 @@
 import "./excalidrawAssets";
 import "@excalidraw/excalidraw/index.css";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Excalidraw, serializeAsJSON } from "@excalidraw/excalidraw";
-import type { ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CaptureUpdateAction, Excalidraw, serializeAsJSON, THEME } from "@excalidraw/excalidraw";
+import type { BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
 import { api, errText } from "../../lib/api";
 import { basename } from "../../lib/util";
 import { useApp } from "../../store/app";
@@ -26,8 +26,13 @@ function parse(text: string): { data: ExcalidrawInitialDataState; sig: Sig } | n
 }
 
 // Saves only when the drawing really changed, not on pan, zoom or selection.
-function signature(elements: readonly { id: string; version: number }[], files: object, bg: string): Sig {
-  return elements.map((e) => `${e.id}:${e.version}`).join(",") + "|" + Object.keys(files).sort().join(",") + "|" + bg;
+function signature(elements: readonly { id: string; version: number }[], files: BinaryFiles, bg: string): Sig {
+  const parts = elements.map((e) => `${e.id}:${e.version}`);
+  // Object.keys alone misses an image that is replaced under the same id.
+  const fileParts = Object.values(files)
+    .map((f) => `${f.id}:${f.mimeType}:${f.lastRetrieved ?? 0}:${f.dataURL?.length ?? 0}`)
+    .sort();
+  return [...parts, ...fileParts].join(",") + "|" + bg;
 }
 
 function useIsDark(): boolean {
@@ -54,6 +59,16 @@ export default function DrawingScreen({ path }: { path: string }) {
   const pending = useRef<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const flushRef = useRef<() => Promise<void>>(async () => {});
+  const excalidraw = useRef<ExcalidrawImperativeAPI | null>(null);
+
+  const uiOptions = useMemo(
+    () => ({ canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false } }),
+    [],
+  );
+  const topRight = useCallback(() => null, []);
+  const captureApi = useCallback((api: ExcalidrawImperativeAPI) => {
+    excalidraw.current = api;
+  }, []);
 
   const apply = useCallback((text: string) => {
     const p = parse(text);
@@ -98,6 +113,14 @@ export default function DrawingScreen({ path }: { path: string }) {
 
   useEffect(() => registerFlush(() => flushRef.current()), []);
 
+  /* follow the app theme without remounting (and losing unsaved strokes) */
+  useEffect(() => {
+    excalidraw.current?.updateScene({
+      appState: { theme: dark ? THEME.DARK : THEME.LIGHT },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  }, [dark, rev]);
+
   /* pick up outside edits when nothing is waiting to be saved */
   useEffect(() => {
     if (initial === null || pending.current !== null) return;
@@ -118,9 +141,12 @@ export default function DrawingScreen({ path }: { path: string }) {
         key={rev}
         name={basename(path).replace(/\.excalidraw$/i, "")}
         initialData={initial}
-        theme={dark ? "dark" : "light"}
+        theme={dark ? THEME.DARK : THEME.LIGHT}
         handleKeyboardGlobally={false}
-        UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false } }}
+        aiEnabled={false}
+        renderTopRightUI={topRight}
+        UIOptions={uiOptions}
+        excalidrawAPI={captureApi}
         onChange={(elements, appState, files) => {
           const next = signature(elements, files, appState.viewBackgroundColor || "#ffffff");
           if (next === sig.current) return;

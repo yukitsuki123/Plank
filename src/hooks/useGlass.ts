@@ -28,7 +28,10 @@ export function useGlass() {
       (buf) => {
         if (!alive) return;
         const ext = wallpaper.split(".").pop()?.toLowerCase() ?? "";
-        url = URL.createObjectURL(new Blob([buf], { type: MIME[ext] ?? "image/jpeg" }));
+        // Copy into a plain ArrayBuffer-backed view; Tauri's Vec<u8> may be a
+        // SharedArrayBuffer view, which Blob refuses to accept.
+        const bytes = Uint8Array.from(buf);
+        url = URL.createObjectURL(new Blob([bytes], { type: MIME[ext] ?? "image/jpeg" }));
         style.setProperty("--wallpaper", `url("${url}")`);
       },
       () => style.removeProperty("--wallpaper"), // missing file: fall back to the built-in gradient

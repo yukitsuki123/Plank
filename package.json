@@ -4,9 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
+    "dev": "bun scripts/copy-excalidraw-assets.mjs && vite",
+    "build": "bun scripts/copy-excalidraw-assets.mjs && tsc && vite build",
     "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
     "tauri": "tauri"
   },
   "dependencies": {

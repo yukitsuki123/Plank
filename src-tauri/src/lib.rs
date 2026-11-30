@@ -1,5 +1,6 @@
 mod backup;
 mod board;
+mod glass;
 mod note;
 mod vault;
 
@@ -47,6 +48,10 @@ struct Settings {
     light_theme: String,
     dark_theme: String,
     last_vault: Option<String>,
+    glass: bool,
+    glass_blur: u32,
+    glass_alpha: u32,
+    wallpaper: Option<String>,
 }
 
 impl Default for Settings {
@@ -57,9 +62,13 @@ impl Default for Settings {
             editor_font_size: 17,
             ui_font: "schibsted".into(),
             write_font: "newsreader".into(),
-             light_theme: "plank-light".into(),
+            light_theme: "plank-light".into(),
             dark_theme: "plank-dark".into(),
             last_vault: None,
+            glass: false,
+            glass_blur: 14,
+            glass_alpha: 78,
+            wallpaper: None,
         }
     }
 }
@@ -321,6 +330,27 @@ fn delete_theme(app: AppHandle, file: String) -> R<()> {
     app.emit("themes-changed", ()).map_err(e)
 }
 
+// ---------- wallpaper (optional glass look) ----------
+
+fn wallpaper_dir(app: &AppHandle) -> R<PathBuf> {
+    Ok(app.path().app_config_dir().map_err(e)?.join("wallpaper"))
+}
+
+#[tauri::command]
+fn set_wallpaper(app: AppHandle, path: String) -> R<String> {
+    glass::copy_wallpaper(Path::new(&path), &wallpaper_dir(&app)?)
+}
+
+#[tauri::command]
+fn read_wallpaper(app: AppHandle, name: String) -> R<Vec<u8>> {
+    glass::read_wallpaper(&wallpaper_dir(&app)?, &name)
+}
+
+#[tauri::command]
+fn clear_wallpaper(app: AppHandle) -> R<()> {
+    glass::clear_wallpaper(&wallpaper_dir(&app)?)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -352,7 +382,10 @@ pub fn run() {
             themes_folder,
             list_themes,
             import_theme,
-            delete_theme
+            delete_theme,
+            set_wallpaper,
+            read_wallpaper,
+            clear_wallpaper
         ])
         .run(tauri::generate_context!())
         .expect("error while running Plank");

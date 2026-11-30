@@ -31,6 +31,9 @@ export const api = {
   listThemes: () => invoke<[string, string][]>("list_themes"),
   importTheme: (path: string) => invoke<string>("import_theme", { path }),
   deleteTheme: (file: string) => invoke<void>("delete_theme", { file }),
+  setWallpaper: (path: string) => invoke<string>("set_wallpaper", { path }),
+  readWallpaper: (name: string) => invoke<Uint8Array>("read_wallpaper", { name }),
+  clearWallpaper: () => invoke<void>("clear_wallpaper"),
 };
 
 export function errText(e: unknown): string {

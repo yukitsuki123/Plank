@@ -35,6 +35,10 @@ export interface Settings {
   last_vault: string | null;
   light_theme: string;
   dark_theme: string;
+  glass: boolean;
+  glass_blur: number;
+  glass_alpha: number;
+  wallpaper: string | null;
 }
 
 export const HUES = ["slate", "blue", "violet", "amber", "rose", "green"] as const;

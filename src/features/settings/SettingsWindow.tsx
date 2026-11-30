@@ -8,6 +8,7 @@ import { Plus, Copy, X } from "lucide-react";
 import { api, errText } from "../../lib/api";
 import { BUILTIN, PREVIEW_BASE, TEMPLATE, type Mode, type Theme } from "../../lib/themes";
 import { FONTS } from "../../lib/fonts";
+import { GlassSection } from "./GlassSection";
 type Tab = "general" | "appearance" | "editor" | "backup";
 const TABS: { id: Tab; label: string }[] = [
   { id: "general", label: "General" },
@@ -205,6 +206,7 @@ export function SettingsWindow() {
               />
             </Row>
             <ThemeSection />
+            <GlassSection />
             <FontPicker title="Interface font" hint="Menus, board, sidebar." value={settings.ui_font} onChange={(v) => set("ui_font", v)} />
             <FontPicker title="Writing font" hint="The page body in notes and cards. Custom needs a font installed on your computer." value={settings.write_font} onChange={(v) => set("write_font", v)} />
           </>
