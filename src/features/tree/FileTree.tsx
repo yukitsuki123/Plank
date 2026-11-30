@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from "react";
 import * as Ctx from "@radix-ui/react-context-menu";
-import { ChevronRight, FileText, Folder, FolderOpen, Pencil, SquareKanban, Trash2, FilePlus, FolderPlus } from "lucide-react";
+import { ChevronRight, FileText, Folder, FolderOpen, Pencil, SquareKanban, Trash2, FilePlus, FolderPlus, PenTool } from "lucide-react";
 import { api, errText } from "../../lib/api";
 import type { NodeKind, TreeNode } from "../../lib/types";
 import { useApp } from "../../store/app";
@@ -47,6 +47,7 @@ function Icon({ kind, open }: { kind: NodeKind; open: boolean }) {
   const cls = "shrink-0 text-ink3";
   if (kind === "board") return <SquareKanban size={15} className="shrink-0 text-accent" />;
   if (kind === "folder") return open ? <FolderOpen size={15} className={cls} /> : <Folder size={15} className={cls} />;
+  if (kind === "drawing") return <PenTool size={15} className={cls} />;
   return <FileText size={15} className={cls} />;
 }
 
@@ -158,6 +159,9 @@ function Row({ node, depth, parent }: { node: TreeNode; depth: number; parent: s
                   <>
                     <Ctx.Item className={menuItem} onSelect={() => void createIn("folder", node.path, false)}>
                       <FolderPlus size={14} /> New folder
+                    </Ctx.Item>
+                    <Ctx.Item className={menuItem} onSelect={() => void createIn("drawing", node.path, false)}>
+                      <PenTool size={14} /> New drawing
                     </Ctx.Item>
                     <Ctx.Item className={menuItem} onSelect={() => void createIn("board", node.path, false)}>
                       <SquareKanban size={14} /> New board

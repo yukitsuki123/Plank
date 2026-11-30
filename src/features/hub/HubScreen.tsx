@@ -1,4 +1,4 @@
-import { FileText, FilePlus, Folder, FolderPlus, SquareKanban } from "lucide-react";
+import { FileText, FilePlus, Folder, FolderPlus, PenTool, SquareKanban } from "lucide-react";
 import { basename, findNode } from "../../lib/util";
 import type { TreeNode } from "../../lib/types";
 import { useApp } from "../../store/app";
@@ -8,13 +8,13 @@ function subtitle(n: TreeNode): string {
   const c = n.children.length;
   if (n.kind === "board") return `${c} ${c === 1 ? "card" : "cards"}`;
   if (n.kind === "folder") return `${c} ${c === 1 ? "item" : "items"}`;
-  return "Note";
+  return n.kind === "drawing" ? "Drawing" : "Note";
 }
 
 function Tile({ node }: { node: TreeNode }) {
   const openPath = useApp((s) => s.openPath);
   const toggleExpanded = useApp((s) => s.toggleExpanded);
-  const Icon = node.kind === "board" ? SquareKanban : node.kind === "folder" ? Folder : FileText;
+  const Icon = node.kind === "board" ? SquareKanban : node.kind === "folder" ? Folder : node.kind === "drawing" ? PenTool : FileText;
   return (
     <button
       onClick={() => {
@@ -43,7 +43,7 @@ export function HubScreen({ path }: { path: string }) {
   const items = isRoot ? tree : (node?.children ?? []);
   const title = isRoot ? basename(vault) : (node?.name ?? "");
   const groups = items.filter((n) => n.kind === "folder" || n.kind === "board");
-  const notes = items.filter((n) => n.kind === "note" || n.kind === "card");
+  const notes = items.filter((n) => n.kind === "note" || n.kind === "card" || n.kind === "drawing");
 
   const btn = "flex items-center gap-1.5 rounded-input border border-line2 bg-surface px-2.5 py-1.5 text-[13px] font-medium transition-colors hover:bg-sunk";
   const grid = "grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3";
@@ -60,6 +60,7 @@ export function HubScreen({ path }: { path: string }) {
           </div>
           <div className="flex gap-2">
             <button className={btn} onClick={() => void createIn("note", path, false)}><FilePlus size={14} /> Note</button>
+            <button className={btn} onClick={() => void createIn("drawing", path, false)}><PenTool size={14} /> Drawing</button>
             <button className={btn} onClick={() => void createIn("folder", path, false)}><FolderPlus size={14} /> Folder</button>
             <button className={btn} onClick={() => void createIn("board", path, false)}><SquareKanban size={14} /> Board</button>
           </div>
@@ -79,7 +80,7 @@ export function HubScreen({ path }: { path: string }) {
         )}
         {notes.length > 0 && (
           <section className="mt-8">
-            <h2 className="mb-3 text-[12.5px] font-medium text-ink3">Notes</h2>
+            <h2 className="mb-3 text-[12.5px] font-medium text-ink3">Notes and drawings</h2>
             <div className={grid}>{notes.map((n) => <Tile key={n.path} node={n} />)}</div>
           </section>
         )}

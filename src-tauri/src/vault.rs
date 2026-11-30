@@ -8,6 +8,9 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 const MAX_NOTE_BYTES: u64 = 10 * 1024 * 1024;
+const MAX_DRAWING_BYTES: u64 = 25 * 1024 * 1024;
+const DRAWING_EXT: &str = ".excalidraw";
+const EMPTY_DRAWING: &str = "{\"type\":\"excalidraw\",\"version\":2,\"source\":\"plank\",\"elements\":[],\"appState\":{},\"files\":{}}";
 const TRASH_DIR: &str = ".kanban/trash";
 const KEEP_TRASH_BATCHES: usize = 100;
 
@@ -51,6 +54,10 @@ fn is_md(name: &str) -> bool {
     name.to_lowercase().ends_with(".md")
 }
 
+fn is_drawing(name: &str) -> bool {
+    name.to_lowercase().ends_with(DRAWING_EXT)
+}
+
 fn stem(name: &str) -> String {
     name[..name.len() - 3].to_string()
 }
@@ -77,6 +84,13 @@ fn build(dir: &Path, in_board: bool) -> R<Vec<TreeNode>> {
                 path: path.to_string_lossy().to_string(),
                 kind: if is_board { "board".into() } else { "folder".into() },
                 children: build(&path, is_board)?,
+            });
+        } else if ft.is_file() && !in_board && is_drawing(&name) {
+            files.push(TreeNode {
+                name: name[..name.len() - DRAWING_EXT.len()].to_string(),
+                path: path.to_string_lossy().to_string(),
+                kind: "drawing".into(),
+                children: vec![],
             });
         } else if ft.is_file() && is_md(&name) {
             if in_board && name.eq_ignore_ascii_case(BOARD_FILE) {
@@ -127,6 +141,47 @@ pub fn create_note(dir: &Path, name: &str) -> R<PathBuf> {
     Ok(p)
 }
 
+pub fn create_drawing(dir: &Path, name: &str) -> R<PathBuf> {
+    if is_board_dir(dir) {
+        return Err("A board holds cards only. Create the drawing in a folder instead.".into());
+    }
+    let p = unique_path(dir, &sanitize_name(name.trim_end_matches(DRAWING_EXT)), DRAWING_EXT);
+    atomic_write(&p, EMPTY_DRAWING)?;
+    Ok(p)
+}
+
+fn check_drawing_path(path: &Path) -> R<()> {
+    if !is_drawing(&file_name(path)) {
+        return Err("Not a drawing file.".into());
+    }
+    Ok(())
+}
+
+pub fn read_drawing(path: &Path) -> R<String> {
+    check_drawing_path(path)?;
+    let meta = fs::metadata(path).map_err(|e| e.to_string())?;
+    if meta.len() > MAX_DRAWING_BYTES {
+        return Err("This drawing is too large to open (over 25 MB).".into());
+    }
+    fs::read_to_string(path).map_err(|e| e.to_string())
+}
+
+/// Never creates a file, and never writes anything that is not an Excalidraw JSON document.
+pub fn write_drawing(path: &Path, text: &str) -> R<()> {
+    check_drawing_path(path)?;
+    if !path.is_file() {
+        return Err("This drawing was moved or deleted, so your last change was not saved.".into());
+    }
+    if text.len() as u64 > MAX_DRAWING_BYTES {
+        return Err("This drawing is too large to save (over 25 MB).".into());
+    }
+    let v: Value = serde_json::from_str(text).map_err(|_| "The drawing data is not valid, so it was not saved.".to_string())?;
+    if v.get("type").and_then(|t| t.as_str()) != Some("excalidraw") {
+        return Err("The drawing data is not valid, so it was not saved.".into());
+    }
+    atomic_write(path, text)
+}
+
 pub fn create_folder(dir: &Path, name: &str) -> R<PathBuf> {
     if is_board_dir(dir) {
         return Err("A board holds cards only. Create the folder outside the board.".into());
@@ -145,8 +200,14 @@ pub fn rename_entry(root: &Path, path: &Path, new_name: &str) -> R<PathBuf> {
     if is_file && file_name(path).eq_ignore_ascii_case(BOARD_FILE) {
         return Err("board.md is managed by Plank.".into());
     }
-    let clean = if is_file { check_file_name(new_name)? } else { sanitize_name(new_name) };
-    let target = parent.join(if is_file { format!("{clean}.md") } else { clean });
+    let drawing = is_file && is_drawing(&file_name(path));
+    let target = if drawing {
+        parent.join(format!("{}{DRAWING_EXT}", sanitize_name(new_name.trim_end_matches(DRAWING_EXT))))
+    } else if is_file {
+        parent.join(format!("{}.md", check_file_name(new_name)?))
+    } else {
+        parent.join(sanitize_name(new_name))
+    };
     if target == path {
         return Ok(target);
     }
@@ -154,7 +215,7 @@ pub fn rename_entry(root: &Path, path: &Path, new_name: &str) -> R<PathBuf> {
         return Err("something with that name already exists".into());
     }
     fs::rename(path, &target).map_err(|e| e.to_string())?;
-    if is_file {
+    if is_file && !drawing {
         board::rename_card_ref(parent, &file_name(path), &file_name(&target))?;
     }
     Ok(target)
@@ -350,6 +411,48 @@ mod tests {
         create_note(&d, "inside").unwrap();
         let t = delete_entry(&root, &d).unwrap();
         assert!(t.join("inside.md").exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn drawings_are_files_with_their_own_rules() {
+        let root = tmp("drawing");
+        let d = create_drawing(&root, "Sketch").unwrap();
+        assert!(d.ends_with("Sketch.excalidraw"));
+        assert!(read_drawing(&d).unwrap().contains("\"elements\""));
+
+        // shows in the tree as a drawing, with the extension hidden
+        let t = tree(&root).unwrap();
+        assert_eq!((t[0].kind.as_str(), t[0].name.as_str()), ("drawing", "Sketch"));
+
+        // saves valid documents only
+        let good = "{\"type\":\"excalidraw\",\"version\":2,\"elements\":[{\"id\":\"a\"}],\"appState\":{},\"files\":{}}";
+        write_drawing(&d, good).unwrap();
+        assert_eq!(read_drawing(&d).unwrap(), good);
+        assert!(write_drawing(&d, "not json").is_err());
+        assert!(write_drawing(&d, "{\"type\":\"other\"}").is_err());
+        assert_eq!(read_drawing(&d).unwrap(), good);
+
+        // notes are not drawings and drawings are not notes
+        let n = create_note(&root, "plain").unwrap();
+        assert!(read_drawing(&n).is_err());
+        assert!(write_drawing(&n, good).is_err());
+
+        // rename keeps the extension
+        let r = rename_entry(&root, &d, "Wireframe").unwrap();
+        assert!(r.ends_with("Wireframe.excalidraw"));
+
+        // late save to a moved or deleted drawing must not bring it back
+        let gone = delete_entry(&root, &r).unwrap();
+        assert!(gone.exists() && !r.exists());
+        assert!(write_drawing(&r, good).is_err() && !r.exists());
+
+        // boards hold cards only
+        let board = board::create_board(&root, "Sales").unwrap();
+        assert!(create_drawing(&board, "x").is_err());
+        let d2 = create_drawing(&root, "Two").unwrap();
+        assert!(move_entry(&root, &d2, &board).is_err());
+        assert!(d2.exists());
         let _ = fs::remove_dir_all(root);
     }
 }

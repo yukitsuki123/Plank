@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { FilePlus, FolderPlus, Settings, SquareKanban, ArrowLeftRight, PanelLeftClose } from "lucide-react";
+import { FilePlus, FolderPlus, Settings, SquareKanban, ArrowLeftRight, PanelLeftClose,PenTool } from "lucide-react";
 import { api } from "../../lib/api";
 import { basename } from "../../lib/util";
 import { useApp } from "../../store/app";
@@ -37,6 +37,12 @@ export function Sidebar({ onCollapse }: { onCollapse: () => void }) {
         <button title={inBoard ? `New card in ${where}` : `New note in ${where}`} className={iconBtn} onClick={() => void createIn("note")}><FilePlus size={15} /></button>
         <button title={inBoard ? "Boards hold cards only" : `New folder in ${where}`} disabled={inBoard} className={`${iconBtn} disabled:pointer-events-none disabled:opacity-35`} onClick={() => void createIn("folder")}><FolderPlus size={15} /></button>
         <button title={inBoard ? "Boards hold cards only" : `New board in ${where}`} disabled={inBoard} className={`${iconBtn} disabled:pointer-events-none disabled:opacity-35`} onClick={() => void createIn("board")}><SquareKanban size={15} /></button>
+                <button
+          title={inBoard ? "Boards hold cards only" : `New drawing in ${where}`}
+          disabled={inBoard}
+          className={`${iconBtn} disabled:pointer-events-none disabled:opacity-35`}
+          onClick={() => void createIn("drawing")}
+        ><PenTool size={15} /></button>
         <span className="ml-auto min-w-0 truncate pl-2 text-[12px] text-ink3" title={target?.dir}>in {where}</span>
       </div>
 

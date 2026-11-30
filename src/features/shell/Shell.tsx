@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle, type ImperativePanelHandle } from "react-resizable-panels";
-import { PanelLeftOpen } from "lucide-react";
+import { PanelLeftOpen,  } from "lucide-react";
 import { api } from "../../lib/api";
 import { useApp } from "../../store/app";
 import { Sidebar } from "./Sidebar";
@@ -10,6 +11,8 @@ import { NotePage } from "../../features/editor/NotePage";
 import { CardPeek } from "../../features/editor/CardPeek";
 import { basename, findNode, joinPath } from "../../lib/util";
 import { HubScreen } from "../hub/HubScreen";
+const DrawingScreen = lazy(() => import("../drawing/DrawingScreen"));
+
 function Crumbs({ path, vault }: { path: string; vault: string }) {
   const { tree, openPath, toggleExpanded } = useApp();
   const rel = path.slice(vault.length).replace(/^[\\/]+/, "");
@@ -23,7 +26,7 @@ function Crumbs({ path, vault }: { path: string; vault: string }) {
       {parts.map((seg, i) => {
         acc = joinPath(acc, seg);
         const here = acc;
-        const label = seg.replace(/\.md$/i, "");
+        const label = seg.replace(/\.(md|excalidraw)$/i, "")
         const last = i === parts.length - 1;
         return (
           <span key={here} className="flex min-w-0 items-center gap-1.5">
@@ -64,6 +67,11 @@ function Main({ sidebarHidden, onShowSidebar }: { sidebarHidden: boolean; onShow
       <div className="relative min-h-0 flex-1">
         {view.type === "board" && <BoardScreen key={view.path} path={view.path} />}
         {view.type === "note" && <NotePage key={view.path} path={view.path} />}
+                {view.type === "drawing" && (
+          <Suspense fallback={<div className="h-full" />}>
+            <DrawingScreen key={view.path} path={view.path} />
+          </Suspense>
+        )}
         {view.type === "folder" && <HubScreen key={view.path} path={view.path} />}
         {view.type === "none" && <HubScreen key="root" path={vault} />}
         {view.type === "board" && <CardPeek />}

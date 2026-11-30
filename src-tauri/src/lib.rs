@@ -197,6 +197,26 @@ fn delete_entry(state: State<'_, AppState>, path: String) -> R<()> {
     let (root, p) = inside(&state, &path)?;
     vault::delete_entry(&root, &p).map(|_| ())}
 
+// ---------- drawings ----------
+
+#[tauri::command]
+fn create_drawing(state: State<'_, AppState>, dir: String, name: String) -> R<String> {
+    let (_, d) = inside(&state, &dir)?;
+    Ok(vault::create_drawing(&d, &name)?.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn read_drawing(state: State<'_, AppState>, path: String) -> R<String> {
+    let (_, p) = inside(&state, &path)?;
+    vault::read_drawing(&p)
+}
+
+#[tauri::command]
+fn write_drawing(state: State<'_, AppState>, path: String, text: String) -> R<()> {
+    let (_, p) = inside(&state, &path)?;
+    vault::write_drawing(&p, &text)
+}
+
 // ---------- boards ----------
 
 #[tauri::command]
@@ -307,6 +327,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
+            create_drawing,
+            read_drawing,
+            write_drawing,
             get_settings,
             set_settings,
             open_settings,

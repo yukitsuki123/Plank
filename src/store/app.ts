@@ -27,7 +27,7 @@ interface AppState {
   ready: boolean;
   vault: string | null;
   tree: TreeNode[];
-  view: View;
+  view: View | { type: "drawing"; path: string };
   peek: string | null;
   tick: number;
   toast: { id: number; text: string } | null;
@@ -149,6 +149,7 @@ export const useApp = create<AppState>((set, get) => ({
     if (kind === "board") set({ view: { type: "board", path }, peek: null });
     else if (kind === "folder") set({ view: { type: "folder", path }, peek: null });
     else if (kind === "note" || kind === "card") set({ view: { type: "note", path }, peek: null });
+    else if (kind === "drawing") set({ view: { type: "drawing", path }, peek: null });
   },
 
   openPeek: (path) => set({ peek: path }),

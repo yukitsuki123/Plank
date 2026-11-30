@@ -1,4 +1,3 @@
-export type NodeKind = "folder" | "board" | "note" | "card";
 
 export interface TreeNode {
   name: string;
@@ -6,7 +5,7 @@ export interface TreeNode {
   kind: NodeKind;
   children: TreeNode[];
 }
-
+export type NodeKind = "folder" | "board" | "note" | "card" | "drawing";
 export type Meta = Record<string, unknown>;
 export interface NoteDto { meta: Meta; body: string }
 

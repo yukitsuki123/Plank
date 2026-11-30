@@ -3,7 +3,7 @@ import { dirname, findNode } from "../../lib/util";
 import { useApp } from "../../store/app";
 import { askText } from "../../store/dialog";
 
-export type CreateKind = "note" | "folder" | "board";
+export type CreateKind = "note" | "folder" | "board" | "drawing";
 
 /** Where "new" goes: the selected folder, the selected board (cards only),
  *  the folder of the open note, or the vault root. */
@@ -25,7 +25,8 @@ export async function createIn(kind: CreateKind, dir?: string, inBoard?: boolean
     app.notify("A board holds cards only. Select a folder to add a folder or a board.");
     return;
   }
-  const label = kind === "note" ? (target.inBoard ? "New card" : "New note") : kind === "folder" ? "New folder" : "New board";
+  const label =
+    kind === "note" ? (target.inBoard ? "New card" : "New note") : kind === "folder" ? "New folder" : kind === "board" ? "New board" : "New drawing";
   const name = await askText(label, { placeholder: "Name" });
   if (!name) return;
   try {
@@ -34,10 +35,12 @@ export async function createIn(kind: CreateKind, dir?: string, inBoard?: boolean
         ? await api.createNote(target.dir, name)
         : kind === "folder"
           ? await api.createFolder(target.dir, name)
-          : await api.createBoard(target.dir, name);
+          : kind === "board"
+            ? await api.createBoard(target.dir, name)
+            : await api.createDrawing(target.dir, name);
     app.toggleExpanded(target.dir, true);
     await app.refreshTree();
-    app.openPath(path, kind === "note" ? "note" : kind === "board" ? "board" : "folder");
+    app.openPath(path, kind === "note" ? "note" : kind === "board" ? "board" : kind === "drawing" ? "drawing" : "folder");
   } catch (e) {
     app.notify(errText(e));
   }

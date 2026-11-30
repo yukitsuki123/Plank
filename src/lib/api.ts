@@ -5,7 +5,9 @@ export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings: Settings) => invoke<void>("set_settings", { settings }),
   openSettings: () => invoke<void>("open_settings"),
-
+  createDrawing: (dir: string, name: string) => invoke<string>("create_drawing", { dir, name }),
+  readDrawing: (path: string) => invoke<string>("read_drawing", { path }),
+  writeDrawing: (path: string, text: string) => invoke<void>("write_drawing", { path, text }),
   openVault: (path: string) => invoke<void>("open_vault", { path }),
   listTree: () => invoke<TreeNode[]>("list_tree"),
   readNote: (path: string) => invoke<NoteDto>("read_note", { path }),
