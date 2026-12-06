@@ -104,6 +104,18 @@ fn build(dir: &Path, in_board: bool) -> R<Vec<TreeNode>> {
             });
         }
     }
+    // A folder whose name matches a note is a sub-page folder: show its
+    // contents under the note, the way Obsidian folder notes behave.
+    for note in files.iter_mut().filter(|n| n.kind == "note") {
+        if let Some(pos) = folders
+            .iter()
+            .position(|f| f.kind == "folder" && f.name.eq_ignore_ascii_case(&note.name))
+        {
+            let folder = folders.remove(pos);
+            note.children = folder.children;
+        }
+    }
+
     folders.sort_by_key(|n| n.name.to_lowercase());
     files.sort_by_key(|n| n.name.to_lowercase());
     folders.extend(files);
@@ -191,6 +203,60 @@ pub fn create_folder(dir: &Path, name: &str) -> R<PathBuf> {
     Ok(p)
 }
 
+fn subpage_folder(path: &Path) -> Option<PathBuf> {
+    if !path.is_file() {
+        return None;
+    }
+    let name = file_name(path);
+    if !is_md(&name) || name.eq_ignore_ascii_case(BOARD_FILE) {
+        return None;
+    }
+    let parent = path.parent()?;
+    if is_board_dir(parent) {
+        return None;
+    }
+    let folder = parent.join(stem(&name));
+    if folder.is_dir() && !is_board_dir(&folder) {
+        Some(folder)
+    } else {
+        None
+    }
+}
+
+/// The folder behind a note's sub-pages, if it exists.
+pub fn find_subpage_folder(path: &Path) -> Option<PathBuf> {
+    subpage_folder(path)
+}
+
+/// The folder behind a note's sub-pages. A note `Project.md` stores its
+/// sub-pages in a sibling folder `Project/`. Create it on first use.
+pub fn ensure_subpage_folder(root: &Path, note_path: &Path) -> R<PathBuf> {
+    if !note_path.is_file() {
+        return Err("That note no longer exists.".into());
+    }
+    let name = file_name(note_path);
+    if !is_md(&name) || name.eq_ignore_ascii_case(BOARD_FILE) {
+        return Err("Only notes can have sub-pages.".into());
+    }
+    let parent = note_path.parent().ok_or("bad path")?;
+    if is_board_dir(parent) {
+        return Err("Cards in a board cannot have sub-pages.".into());
+    }
+    let folder = parent.join(stem(&name));
+    within(root, &folder)?;
+    if folder.exists() {
+        if !folder.is_dir() {
+            return Err("A file with that name is in the way.".into());
+        }
+        if is_board_dir(&folder) {
+            return Err("That name belongs to a board, not a sub-page folder.".into());
+        }
+        return Ok(folder);
+    }
+    fs::create_dir(&folder).map_err(|e| e.to_string())?;
+    Ok(folder)
+}
+
 pub fn rename_entry(root: &Path, path: &Path, new_name: &str) -> R<PathBuf> {
     if path == root {
         return Err("cannot rename the vault root".into());
@@ -214,7 +280,24 @@ pub fn rename_entry(root: &Path, path: &Path, new_name: &str) -> R<PathBuf> {
     if target.exists() {
         return Err("something with that name already exists".into());
     }
-    fs::rename(path, &target).map_err(|e| e.to_string())?;
+    let old_sub = if is_file && !drawing { subpage_folder(path) } else { None };
+    let new_sub = old_sub.as_ref().map(|_| parent.join(stem(&file_name(&target))));
+    if let Some(new) = &new_sub {
+        if new.exists() {
+            return Err("a folder with that name already exists; rename or move it first".into());
+        }
+    }
+    let mut moved_sub: Option<(PathBuf, PathBuf)> = None;
+    if let (Some(old), Some(new)) = (&old_sub, &new_sub) {
+        fs::rename(old, new).map_err(|e| e.to_string())?;
+        moved_sub = Some((old.clone(), new.clone()));
+    }
+    if let Err(e) = fs::rename(path, &target) {
+        if let Some((old, new)) = &moved_sub {
+            let _ = fs::rename(new, old);
+        }
+        return Err(e.to_string());
+    }
     if is_file && !drawing {
         board::rename_card_ref(parent, &file_name(path), &file_name(&target))?;
     }
@@ -242,6 +325,7 @@ pub fn move_entry(root: &Path, path: &Path, new_dir: &Path) -> R<PathBuf> {
     if path.parent() == Some(new_dir) {
         return Ok(path.to_path_buf());
     }
+    let sub = subpage_folder(path);
     if is_board_dir(new_dir) {
         if path.is_dir() {
             return Err("A board holds cards only. Folders and boards cannot go inside it.".into());
@@ -249,12 +333,29 @@ pub fn move_entry(root: &Path, path: &Path, new_dir: &Path) -> R<PathBuf> {
         if !is_md(&name) {
             return Err("Only markdown notes can become cards.".into());
         }
+        if sub.is_some() {
+            return Err("A note with sub-pages cannot become a card. Move its sub-pages out first.".into());
+        }
     }
     let target = new_dir.join(&name);
     if target.exists() {
         return Err("something with that name already exists there".into());
     }
-    fs::rename(path, &target).map_err(|e| e.to_string())?;
+    let mut moved_sub: Option<(PathBuf, PathBuf)> = None;
+    if let Some(old) = sub {
+        let new = new_dir.join(stem(&name));
+        if new.exists() {
+            return Err("a sub-page folder with that name already exists there".into());
+        }
+        fs::rename(&old, &new).map_err(|e| e.to_string())?;
+        moved_sub = Some((old, new));
+    }
+    if let Err(e) = fs::rename(path, &target) {
+        if let Some((old, new)) = moved_sub {
+            let _ = fs::rename(new, old);
+        }
+        return Err(e.to_string());
+    }
     // never report success unless the item really left its old place
     if path.exists() || !target.exists() {
         return Err("the move did not complete, check both folders".into());
@@ -282,7 +383,18 @@ pub fn delete_entry(root: &Path, path: &Path) -> R<PathBuf> {
         _ => (name.clone(), String::new()),
     };
     let dest = unique_path(&batch, &stem, &ext);
-    fs::rename(path, &dest).map_err(|e| e.to_string())?;
+    let mut moved_sub: Option<(PathBuf, PathBuf)> = None;
+    if let Some(old) = subpage_folder(path) {
+        let folder_dest = unique_path(&batch, &file_name(&old), "");
+        fs::rename(&old, &folder_dest).map_err(|e| e.to_string())?;
+        moved_sub = Some((old, folder_dest));
+    }
+    if let Err(e) = fs::rename(path, &dest) {
+        if let Some((old, new)) = moved_sub {
+            let _ = fs::rename(new, old);
+        }
+        return Err(e.to_string());
+    }
 
     // keep the trash from growing forever
     let mut batches: Vec<PathBuf> = fs::read_dir(&trash)
@@ -330,6 +442,61 @@ mod tests {
         let new = rename_entry(&root, &card, "Card uno").unwrap();
         assert!(new.ends_with("Card uno.md"));
         assert_eq!(board::load_board(&b).unwrap().columns[0].cards[0].file, "Card uno.md");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn notes_can_have_subpage_folders() {
+        let root = tmp("subpages");
+        let note = create_note(&root, "Project").unwrap();
+        let folder = ensure_subpage_folder(&root, &note).unwrap();
+        assert!(folder.is_dir());
+        assert_eq!(folder.file_name().unwrap().to_string_lossy(), "Project");
+        let child = create_note(&folder, "Plan").unwrap();
+        assert!(child.exists());
+
+        // The tree hides the folder and hangs its contents under the note.
+        let t = tree(&root).unwrap();
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].kind.as_str(), t[0].name.as_str()), ("note", "Project"));
+        assert_eq!(t[0].children[0].name, "Plan");
+
+        // Calling it again reuses the same folder instead of making "Project 2".
+        assert_eq!(ensure_subpage_folder(&root, &note).unwrap(), folder);
+
+        // A folder name collision is refused instead of silently merging trees.
+        let taken = create_folder(&root, "Taken").unwrap();
+        assert!(rename_entry(&root, &note, "Taken").is_err());
+        assert!(note.exists());
+        assert!(folder.join("Plan.md").exists());
+        fs::remove_dir(&taken).unwrap();
+
+        // Renaming the note renames its folder, so the tree stays nested.
+        let renamed = rename_entry(&root, &note, "Project X").unwrap();
+        assert!(!folder.exists());
+        let new_folder = root.join("Project X");
+        assert!(new_folder.join("Plan.md").exists());
+        let t = tree(&root).unwrap();
+        assert_eq!(t[0].name, "Project X");
+        assert_eq!(t[0].children[0].name, "Plan");
+
+        // Moving the note moves the folder with it.
+        let archive = create_folder(&root, "Archive").unwrap();
+        let moved = move_entry(&root, &renamed, &archive).unwrap();
+        assert!(archive.join("Project X").join("Plan.md").exists());
+        assert!(!root.join("Project X").exists());
+        assert!(tree(&root).unwrap()[0].children[0].children[0].name == "Plan");
+
+        // Deleting the note takes the sub-pages with it.
+        delete_entry(&root, &moved).unwrap();
+        assert!(!archive.join("Project X").exists());
+        assert!(!moved.exists());
+
+        // A board can not become a sub-page folder.
+        let board = board::create_board(&root, "Sales").unwrap();
+        let bm = board.join("board.md");
+        assert!(ensure_subpage_folder(&root, &bm).is_err());
+
         let _ = fs::remove_dir_all(root);
     }
 

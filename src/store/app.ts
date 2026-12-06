@@ -180,10 +180,19 @@ export const useApp = create<AppState>((set, get) => ({
 
   pathChanged: (from, to) => {
     const swap = (p: string) => (p === from || p.startsWith(from + "/") || p.startsWith(from + "\\") ? to + p.slice(from.length) : p);
-    const { view, peek } = get();
+    const { view, peek, expanded } = get();
+    let expandedChanged = false;
+    const nextExpanded = new Set<string>();
+    for (const p of expanded) {
+      const q = swap(p);
+      nextExpanded.add(q);
+      if (q !== p) expandedChanged = true;
+    }
+    if (expandedChanged) saveExpanded(nextExpanded);
     set({
       view: view.type === "none" ? view : { ...view, path: swap(view.path) },
       peek: peek ? swap(peek) : null,
+      ...(expandedChanged ? { expanded: nextExpanded } : {}),
     });
   },
 }));

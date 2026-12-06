@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Permissions for the main and settings windows",
   "windows": ["main", "settings"],
-  "permissions": ["core:default", "dialog:default"]
+  "permissions": ["core:default", "dialog:default", "opener:default"]
 }

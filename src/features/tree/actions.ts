@@ -17,6 +17,30 @@ export function createTarget(): { dir: string; inBoard: boolean } | null {
   return { dir: parent, inBoard: findNode(tree, parent)?.kind === "board" };
 }
 
+/** Create something inside a note's sibling sub-page folder (Obsidian folder note). */
+export async function createSubPage(notePath: string, kind: CreateKind = "note") {
+  const app = useApp.getState();
+  const label = kind === "note" ? "New sub-page" : kind === "folder" ? "New folder" : kind === "board" ? "New board" : "New drawing";
+  const name = await askText(label, { placeholder: "Name" });
+  if (!name) return;
+  try {
+    const dir = await api.ensureSubpageFolder(notePath);
+    const path =
+      kind === "note"
+        ? await api.createNote(dir, name)
+        : kind === "folder"
+          ? await api.createFolder(dir, name)
+          : kind === "board"
+            ? await api.createBoard(dir, name)
+            : await api.createDrawing(dir, name);
+    app.toggleExpanded(notePath, true);
+    await app.refreshTree();
+    app.openPath(path, kind === "note" ? "note" : kind === "board" ? "board" : kind === "drawing" ? "drawing" : "folder");
+  } catch (e) {
+    app.notify(errText(e));
+  }
+}
+
 export async function createIn(kind: CreateKind, dir?: string, inBoard?: boolean) {
   const app = useApp.getState();
   const target = dir !== undefined ? { dir, inBoard: inBoard ?? findNode(app.tree, dir)?.kind === "board" } : createTarget();

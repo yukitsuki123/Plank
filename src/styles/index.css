@@ -145,10 +145,13 @@ dialog.sheet[open]::backdrop { opacity: 1; }
 
 .page .ProseMirror { outline: none; min-height: 40vh; padding-bottom: 30vh; caret-color: var(--accent); }
 .page .ProseMirror p { margin: 0 0 0.55em; }
-.page .ProseMirror h1, .page .ProseMirror h2, .page .ProseMirror h3 { font-family: var(--ui-font); letter-spacing: -0.01em; line-height: 1.25; margin: 1.2em 0 0.4em; font-weight: 650; }
+.page .ProseMirror h1, .page .ProseMirror h2, .page .ProseMirror h3, .page .ProseMirror h4, .page .ProseMirror h5, .page .ProseMirror h6 { font-family: var(--ui-font); letter-spacing: -0.01em; line-height: 1.25; margin: 1.2em 0 0.4em; font-weight: 650; }
 .page .ProseMirror h1 { font-size: 1.6em; }
 .page .ProseMirror h2 { font-size: 1.28em; }
 .page .ProseMirror h3 { font-size: 1.1em; }
+.page .ProseMirror h4 { font-size: 1em; }
+.page .ProseMirror h5 { font-size: 0.95em; color: var(--ink-2); }
+.page .ProseMirror h6 { font-size: 0.9em; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.04em; }
 .page .ProseMirror ul, .page .ProseMirror ol { padding-left: 1.4em; margin: 0 0 0.55em; }
 .page .ProseMirror li > p { margin: 0; }
 .page .ProseMirror blockquote { margin: 0.6em 0; padding-left: 1em; border-left: 2px solid var(--line-2); color: var(--ink-2); }
@@ -157,6 +160,37 @@ dialog.sheet[open]::backdrop { opacity: 1; }
 .page .ProseMirror pre { font-family: var(--font-mono); font-size: 0.86em; background: var(--sunk); padding: 0.8em 1em; border-radius: 8px; overflow: auto; }
 .page .ProseMirror pre code { background: none; padding: 0; }
 .page .ProseMirror a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.page .ProseMirror a.editor-link { cursor: pointer; }
+.page .ProseMirror img { display: block; max-width: 100%; height: auto; margin: 0.6em 0; border-radius: 8px; }
+.page .ProseMirror .tableWrapper { overflow-x: auto; margin: 0.8em 0; }
+.page .ProseMirror table { border-collapse: collapse; table-layout: fixed; width: 100%; margin: 0; overflow: hidden; }
+.page .ProseMirror th, .page .ProseMirror td { position: relative; min-width: 64px; border: 1px solid var(--line-2); padding: 6px 10px; vertical-align: top; }
+.page .ProseMirror th { background: var(--sunk); font-family: var(--ui-font); font-size: 0.9em; font-weight: 600; text-align: left; }
+.page .ProseMirror th p, .page .ProseMirror td p { margin: 0; }
+.page .ProseMirror .selectedCell::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: color-mix(in oklab, var(--accent) 14%, transparent); }
+.page .ProseMirror .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; pointer-events: none; background: var(--accent); }
+.page .ProseMirror.resize-cursor { cursor: col-resize; }
+.table-tool { display: inline-flex; align-items: center; gap: 4px; border-radius: var(--radius-chip); padding: 2px 6px; color: var(--ink-2); }
+.table-tool:hover { background: var(--sunk); color: var(--ink); }
+.callout { --callout-accent: var(--blue-fg); --callout-bg: var(--blue-bg); margin: 0.8em 0; border: 1px solid color-mix(in oklab, var(--callout-accent) 18%, transparent); border-left: 3px solid var(--callout-accent); border-radius: 8px; background: var(--callout-bg); padding: 0.5em 0.8em 0.6em; }
+.callout-head { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.callout-icon { display: flex; color: var(--callout-accent); }
+.callout-type { appearance: none; border: 0; background: transparent; color: var(--callout-accent); font: inherit; font-size: 11.5px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; padding: 0 2px; outline: none; cursor: pointer; }
+.callout-title { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; padding: 1px 2px; border-radius: 4px; outline: none; }
+.callout-title:focus { background: color-mix(in oklab, var(--surface) 65%, transparent); }
+.callout-body { color: var(--ink); }
+.callout-body > *:first-child { margin-top: 0; }
+.callout-body > *:last-child { margin-bottom: 0; }
+.callout-note, .callout-info { --callout-accent: var(--blue-fg); --callout-bg: var(--blue-bg); }
+.callout-tip, .callout-success { --callout-accent: var(--green-fg); --callout-bg: var(--green-bg); }
+.callout-warning { --callout-accent: var(--amber-fg); --callout-bg: var(--amber-bg); }
+.callout-danger { --callout-accent: var(--rose-fg); --callout-bg: var(--rose-bg); }
+.callout-quote { --callout-accent: var(--slate-fg); --callout-bg: var(--slate-bg); }
+.callout-selected { outline: 2px solid color-mix(in oklab, var(--accent) 45%, transparent); outline-offset: 2px; }
+.html-embed-preview > *:first-child { margin-top: 0; }
+.html-embed-preview > *:last-child { margin-bottom: 0; }
+.html-embed-preview img, .html-embed-preview iframe, .html-embed-preview video { max-width: 100%; }
+.html-embed-preview iframe { border: 0; border-radius: 8px; }
 .page .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--ink-3); float: left; height: 0; pointer-events: none; }
 .page .ProseMirror .ProseMirror-dropcursor { background: var(--accent) !important; height: 2px !important; }
 .page .ProseMirror-selectednode { outline: 2px solid color-mix(in oklab, var(--accent) 45%, transparent); outline-offset: 2px; border-radius: 4px; }

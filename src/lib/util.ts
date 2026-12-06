@@ -6,6 +6,18 @@ export const dirname = (p: string) => p.replace(/[\\/][^\\/]*$/, "") || p;
 export const basename = (p: string) => p.split(/[\\/]/).pop() ?? p;
 export const stem = (name: string) => name.replace(/\.md$/i, "");
 
+/** Folder that holds a note's sub-pages (`Project.md` -> `Project/`). */
+export function subPageDir(notePath: string): string {
+  return joinPath(dirname(notePath), stem(basename(notePath)));
+}
+
+/** The folder a node drops into: folders/boards themselves, or a note's sub-page folder. */
+export function nodeContainer(node: TreeNode): string | null {
+  if (node.kind === "folder" || node.kind === "board") return node.path;
+  if (node.kind === "note" && node.children.length > 0) return subPageDir(node.path);
+  return null;
+}
+
 export function findNode(tree: TreeNode[], path: string): TreeNode | null {
   for (const n of tree) {
     if (n.path === path) return n;
@@ -26,14 +38,19 @@ export function money(n: number): string {
   return `$${Math.round(n)}`;
 }
 
-export function dueLabel(iso: string): { text: string; overdue: boolean } {
+export function dueLabel(iso: string, time?: string | null): { text: string; overdue: boolean } {
   const d = new Date(iso + "T00:00:00");
   if (Number.isNaN(d.getTime())) return { text: iso, overdue: false };
+  const hm = time ? /^(\d{1,2}):(\d{2})/.exec(time) : null;
+  if (hm) d.setHours(Number(hm[1]), Number(hm[2]), 0, 0);
+  const text = hm
+    ? `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
+    : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   return {
-    text: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
-    overdue: d.getTime() < today.getTime(),
+    text,
+    overdue: hm ? d.getTime() < Date.now() : d.getTime() < today.getTime(),
   };
 }
 

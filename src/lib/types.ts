@@ -15,6 +15,7 @@ export interface CardSummary {
   stage: string;
   value: number | null;
   due: string | null;
+  due_time: string | null;
   owner: string | null;
   tags: string[];
   done: number;

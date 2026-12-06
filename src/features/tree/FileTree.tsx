@@ -3,17 +3,23 @@ import * as Ctx from "@radix-ui/react-context-menu";
 import { ChevronRight, FileText, Folder, FolderOpen, Pencil, SquareKanban, Trash2, FilePlus, FolderPlus, PenTool } from "lucide-react";
 import { api, errText } from "../../lib/api";
 import type { NodeKind, TreeNode } from "../../lib/types";
+import { nodeContainer } from "../../lib/util";
 import { useApp } from "../../store/app";
 import { askConfirm } from "../../store/dialog";
 import { flushAll } from "../../store/flush";
 import { menuContent, menuDanger, menuItem, menuSep } from "../shell/menu";
-import { createIn } from "./actions";
+import { createIn, createSubPage } from "./actions";
 
 const DRAG = "application/x-plank-path";
 
 async function removeNode(node: TreeNode) {
   const app = useApp.getState();
-  const what = node.kind === "folder" || node.kind === "board" ? `“${node.name}” and everything inside it` : `“${node.name}”`;
+  const what =
+    node.kind === "folder" || node.kind === "board"
+      ? `“${node.name}” and everything inside it`
+      : node.kind === "note" && node.children.length > 0
+        ? `“${node.name}” and its sub-pages`
+        : `“${node.name}”`;
   const ok = await askConfirm(
     `Move ${what} to the trash?`,
     "It is moved to .kanban/trash inside your vault. Nothing is erased, and you can copy it back from there.",
@@ -33,8 +39,15 @@ async function moveTo(path: string, dir: string) {
   const app = useApp.getState();
   try {
     await flushAll(); // save open edits before the file changes place
+    const oldSub = await api.subpageFolder(path);
     const next = await api.moveEntry(path, dir);
-    if (next !== path) app.pathChanged(path, next);
+    if (next !== path) {
+      app.pathChanged(path, next);
+      if (oldSub) {
+        const newSub = await api.subpageFolder(next);
+        if (newSub) app.pathChanged(oldSub, newSub);
+      }
+    }
     app.toggleExpanded(dir, true);
     await app.refreshTree();
   } catch (e) {
@@ -55,7 +68,8 @@ function Row({ node, depth, parent }: { node: TreeNode; depth: number; parent: s
   const { view, expanded, toggleExpanded, openPath, pathChanged, refreshTree, notify } = useApp();
   const [renaming, setRenaming] = useState(false);
   const [over, setOver] = useState(false);
-  const isDir = node.kind === "folder" || node.kind === "board";
+  const container = nodeContainer(node);
+  const isDir = container !== null;
   const open = expanded.has(node.path);
   const selected = view.type !== "none" && view.path === node.path;
 
@@ -65,8 +79,13 @@ function Row({ node, depth, parent }: { node: TreeNode; depth: number; parent: s
     if (!v || v === node.name) return;
     try {
       await flushAll();
+      const oldSub = node.kind === "note" ? await api.subpageFolder(node.path) : null;
       const next = await api.renameEntry(node.path, v);
       pathChanged(node.path, next);
+      if (oldSub) {
+        const newSub = await api.subpageFolder(next);
+        if (newSub) pathChanged(oldSub, newSub);
+      }
       await refreshTree();
     } catch (e) {
       notify(errText(e));
@@ -80,7 +99,7 @@ function Row({ node, depth, parent }: { node: TreeNode; depth: number; parent: s
     if (!from) return;
     e.preventDefault();
     e.stopPropagation();
-    void moveTo(from, isDir ? node.path : parent);
+    void moveTo(from, container ?? parent);
   };
 
   return (
@@ -150,7 +169,7 @@ function Row({ node, depth, parent }: { node: TreeNode; depth: number; parent: s
         </Ctx.Trigger>
         <Ctx.Portal>
           <Ctx.Content className={menuContent}>
-            {isDir && (
+            {(node.kind === "folder" || node.kind === "board") && (
               <>
                 <Ctx.Item className={menuItem} onSelect={() => void createIn("note", node.path, node.kind === "board")}>
                   <FilePlus size={14} /> {node.kind === "board" ? "New card" : "New note"}
@@ -171,6 +190,23 @@ function Row({ node, depth, parent }: { node: TreeNode; depth: number; parent: s
                 <Ctx.Separator className={menuSep} />
               </>
             )}
+            {node.kind === "note" && (
+              <>
+                <Ctx.Item className={menuItem} onSelect={() => void createSubPage(node.path, "note")}>
+                  <FilePlus size={14} /> New sub-page
+                </Ctx.Item>
+                <Ctx.Item className={menuItem} onSelect={() => void createSubPage(node.path, "folder")}>
+                  <FolderPlus size={14} /> New folder
+                </Ctx.Item>
+                <Ctx.Item className={menuItem} onSelect={() => void createSubPage(node.path, "drawing")}>
+                  <PenTool size={14} /> New drawing
+                </Ctx.Item>
+                <Ctx.Item className={menuItem} onSelect={() => void createSubPage(node.path, "board")}>
+                  <SquareKanban size={14} /> New board
+                </Ctx.Item>
+                <Ctx.Separator className={menuSep} />
+              </>
+            )}
             <Ctx.Item className={menuItem} onSelect={() => setRenaming(true)}>
               <Pencil size={14} /> Rename
             </Ctx.Item>
@@ -183,7 +219,7 @@ function Row({ node, depth, parent }: { node: TreeNode; depth: number; parent: s
       {isDir && open && node.children.length > 0 && (
         <ul role="group">
           {node.children.map((c) => (
-            <Row key={c.path} node={c} depth={depth + 1} parent={node.path} />
+            <Row key={c.path} node={c} depth={depth + 1} parent={container ?? node.path} />
           ))}
         </ul>
       )}
@@ -195,24 +231,52 @@ export function FileTree() {
   const { tree, vault } = useApp();
   if (!vault) return null;
   return (
-    <ul
-      role="tree"
-      className="scroll min-h-0 flex-1 pb-6"
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes(DRAG)) e.preventDefault();
-      }}
-      onDrop={(e) => {
-        const from = e.dataTransfer.getData(DRAG);
-        if (from) {
-          e.preventDefault();
-          void moveTo(from, vault);
-        }
-      }}
-    >
-      {tree.map((n) => (
-        <Row key={n.path} node={n} depth={0} parent={vault} />
-      ))}
-      {tree.length === 0 && <li className="px-4 py-3 text-[13px] leading-relaxed text-ink3">Empty vault. Add a note or a board with the buttons above.</li>}
-    </ul>
+    <Ctx.Root>
+      <Ctx.Trigger asChild>
+        <ul
+          role="tree"
+          className="scroll min-h-0 flex-1 pb-6"
+          onClick={(e) => {
+            const el = e.target as HTMLElement;
+            if (el === e.currentTarget || el.dataset.empty === "1") useApp.setState({ view: { type: "none" }, peek: null });
+          }}
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes(DRAG)) e.preventDefault();
+          }}
+          onDrop={(e) => {
+            const from = e.dataTransfer.getData(DRAG);
+            if (from) {
+              e.preventDefault();
+              void moveTo(from, vault);
+            }
+          }}
+        >
+          {tree.map((n) => (
+            <Row key={n.path} node={n} depth={0} parent={vault} />
+          ))}
+          {tree.length === 0 && (
+            <li data-empty="1" className="px-4 py-3 text-[13px] leading-relaxed text-ink3">
+              Empty vault. Right-click here or use the buttons above to add a note, folder, board, or drawing.
+            </li>
+          )}
+        </ul>
+      </Ctx.Trigger>
+      <Ctx.Portal>
+        <Ctx.Content className={menuContent}>
+          <Ctx.Item className={menuItem} onSelect={() => void createIn("note", vault, false)}>
+            <FilePlus size={14} /> New note
+          </Ctx.Item>
+          <Ctx.Item className={menuItem} onSelect={() => void createIn("folder", vault, false)}>
+            <FolderPlus size={14} /> New folder
+          </Ctx.Item>
+          <Ctx.Item className={menuItem} onSelect={() => void createIn("board", vault, false)}>
+            <SquareKanban size={14} /> New board
+          </Ctx.Item>
+          <Ctx.Item className={menuItem} onSelect={() => void createIn("drawing", vault, false)}>
+            <PenTool size={14} /> New drawing
+          </Ctx.Item>
+        </Ctx.Content>
+      </Ctx.Portal>
+    </Ctx.Root>
   );
 }

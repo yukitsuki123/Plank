@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Maximize2, X } from "lucide-react";
+import { FilePlus, Maximize2, X } from "lucide-react";
 import { api, errText } from "../../lib/api";
 import type { ColumnView, Meta } from "../../lib/types";
 import { basename, dirname, findNode, progressOf, stem, toLayout, sameNote } from "../../lib/util";
@@ -8,6 +8,8 @@ import { ProgressBar } from "../../features/board/ProgressBar";
 import { BlockEditor } from "./BlockEditor";
 import { SourceEditor } from "./SourceEditor";
 import { registerFlush } from "../../store/flush";
+import { todayValue } from "../../store/dialog";
+import { createSubPage } from "../tree/actions";
 
 type Mode = "block" | "source";
 interface Snap { meta: Meta; body: string }
@@ -149,8 +151,13 @@ export function NotePage({ path, compact, onClose, onExpand }: { path: string; c
     if (!v || v === stem(basename(path))) return;
     await flushRef.current();
     try {
+      const oldSub = await api.subpageFolder(path);
       const next = await api.renameEntry(path, v);
       pathChanged(path, next);
+      if (oldSub) {
+        const newSub = await api.subpageFolder(next);
+        if (newSub) pathChanged(oldSub, newSub);
+      }
       await refreshTree();
     } catch (e) {
       notify(errText(e));
@@ -189,7 +196,17 @@ export function NotePage({ path, compact, onClose, onExpand }: { path: string; c
               <button onClick={onExpand} title="Open as full page" className="flex size-7 items-center justify-center rounded-chip hover:bg-sunk hover:text-ink"><Maximize2 size={14} /></button>
             </>
           )}
-          <span aria-live="polite" className={`min-w-16 transition-opacity duration-150 ${saving ? "opacity-100" : "opacity-0"}`}>Saving…</span>        </div>
+          <span aria-live="polite" className={`min-w-16 transition-opacity duration-150 ${saving ? "opacity-100" : "opacity-0"}`}>Saving…</span>
+          {!isCard && (
+            <button
+              onClick={() => void createSubPage(path)}
+              title="New sub-page"
+              className="flex items-center gap-1 rounded-chip px-1.5 py-1 text-ink3 transition-colors hover:bg-sunk hover:text-ink"
+            >
+              <FilePlus size={14} /> <span className="text-[12px]">Sub-page</span>
+            </button>
+          )}
+        </div>
         <div role="tablist" aria-label="Editor mode" className="flex rounded-input border border-line p-0.5 text-[12.5px]">
           {(["block", "source"] as const).map((m) => (
             <button
@@ -239,7 +256,29 @@ export function NotePage({ path, compact, onClose, onExpand }: { path: string; c
                   />
                 </Prop>
                 <Prop label="Due">
-                  <input type="date" value={typeof meta.due === "string" ? meta.due : ""} onChange={(e) => editMeta("due", e.target.value)} className={field} />
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="date"
+                      value={typeof meta.due === "string" ? meta.due : ""}
+                      onChange={(e) => {
+                        const date = e.target.value;
+                        editMeta("due", date);
+                        if (!date) editMeta("due_time", "");
+                      }}
+                      className={field}
+                    />
+                    <input
+                      type="time"
+                      aria-label="Due time"
+                      value={typeof meta.due_time === "string" ? meta.due_time : ""}
+                      onChange={(e) => {
+                        const time = e.target.value;
+                        if (time && typeof meta.due !== "string") editMeta("due", todayValue());
+                        editMeta("due_time", time);
+                      }}
+                      className={`${field} max-w-30`}
+                    />
+                  </div>
                 </Prop>
                 <Prop label="Owner">
                   <input placeholder="Empty" value={typeof meta.owner === "string" ? meta.owner : ""} onChange={(e) => editMeta("owner", e.target.value)} className={field} />

@@ -15,7 +15,7 @@ export const CardTile = forwardRef<HTMLDivElement, Props>(function CardTile(
   { card, selected, floating, ghost, className = "", ...rest },
   ref,
 ) {
-  const due = card.due ? dueLabel(card.due) : null;
+  const due = card.due ? dueLabel(card.due, card.due_time) : null;
   const complete = card.total > 0 && card.done === card.total;
   return (
     <div

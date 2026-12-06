@@ -26,8 +26,11 @@ function Crumbs({ path, vault }: { path: string; vault: string }) {
       {parts.map((seg, i) => {
         acc = joinPath(acc, seg);
         const here = acc;
-        const label = seg.replace(/\.(md|excalidraw)$/i, "")
+        const label = seg.replace(/\.(md|excalidraw)$/i, "");
         const last = i === parts.length - 1;
+        // A note's sub-page folder is hidden in the tree, so link the
+        // breadcrumb to the parent note instead of an invisible folder.
+        const node = findNode(tree, here) ?? findNode(tree, `${here}.md`);
         return (
           <span key={here} className="flex min-w-0 items-center gap-1.5">
             <span className="text-ink3">/</span>
@@ -37,8 +40,9 @@ function Crumbs({ path, vault }: { path: string; vault: string }) {
               <button
                 className="truncate text-ink3 hover:text-ink"
                 onClick={() => {
-                  toggleExpanded(here, true);
-                  openPath(here, findNode(tree, here)?.kind ?? "folder");
+                  if (!node) return;
+                  toggleExpanded(node.path, true);
+                  openPath(node.path, node.kind);
                 }}
               >
                 {label}

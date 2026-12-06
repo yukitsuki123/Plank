@@ -8,6 +8,7 @@ function subtitle(n: TreeNode): string {
   const c = n.children.length;
   if (n.kind === "board") return `${c} ${c === 1 ? "card" : "cards"}`;
   if (n.kind === "folder") return `${c} ${c === 1 ? "item" : "items"}`;
+  if (n.kind === "note" && c > 0) return `${c} ${c === 1 ? "sub-page" : "sub-pages"}`;
   return n.kind === "drawing" ? "Drawing" : "Note";
 }
 
