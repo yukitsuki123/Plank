@@ -1,6 +1,7 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import {
+  ChevronDown,
   CircleCheck,
   Info,
   Lightbulb,
@@ -71,22 +72,25 @@ function CalloutView({ node, updateAttributes, selected }: NodeViewProps) {
     >
       <div className="callout-head" contentEditable={false}>
         <span className="callout-icon"><Icon size={15} /></span>
-        <select
-          value={type}
-          onChange={(e) => {
-            const next = e.target.value;
-            const nextTitle = !title || title === meta.label ? CALLOUTS[next]?.label ?? next : title;
-            updateAttributes({ type: next, title: nextTitle });
-          }}
-          className="callout-type"
-          aria-label="Callout type"
-          title="Change callout type"
-        >
-          {!CALLOUTS[type] && <option value={type}>{type}</option>}
-          {Object.entries(CALLOUTS).map(([key, c]) => (
-            <option key={key} value={key}>{c.label}</option>
-          ))}
-        </select>
+        <span className="callout-type-wrap">
+          <select
+            value={type}
+            onChange={(e) => {
+              const next = e.target.value;
+              const nextTitle = !title || title === meta.label ? CALLOUTS[next]?.label ?? next : title;
+              updateAttributes({ type: next, title: nextTitle });
+            }}
+            className="callout-type"
+            aria-label="Callout type"
+            title="Change callout type"
+          >
+            {!CALLOUTS[type] && <option value={type}>{type}</option>}
+            {Object.entries(CALLOUTS).map(([key, c]) => (
+              <option key={key} value={key}>{c.label}</option>
+            ))}
+          </select>
+          <ChevronDown size={11} className="callout-type-chevron" aria-hidden />
+        </span>
         <input
           value={title}
           onChange={(e) => updateAttributes({ title: e.target.value })}

@@ -50,11 +50,8 @@ function DateTimeView({ node, updateAttributes, selected }: NodeViewProps) {
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => void edit()}
         title="Change date or time"
-        className={`inline-flex items-center gap-1.5 rounded-chip border px-1.5 py-0.5 align-baseline text-[0.86em] font-medium transition-colors ${
-          selected
-            ? "border-accent bg-accent/10 text-accent"
-            : "border-line2 bg-sunk text-ink2 hover:border-accent/50 hover:text-ink"
-        }`}
+        data-selected={selected ? "1" : undefined}
+        className="date-chip"
       >
         <Icon size={12} className="shrink-0 opacity-80" />
         <span>{label}</span>

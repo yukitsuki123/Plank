@@ -44,7 +44,7 @@ import { WikiLink } from "./WikiLink";
 import { askDateTime, askLink, askText } from "../../store/dialog";
 import { openExternal } from "../../lib/open";
 import { useApp } from "../../store/app";
-import { collectWikiPages, linkTargetFor, pageFolder, searchWikiPages, type WikiPage } from "../../lib/wiki";
+import { collectWikiPages, linkTargetFor, pageFolder, searchWikiPages, splitWikiInput, type WikiPage } from "../../lib/wiki";
 
 type Range = { from: number; to: number };
 interface SlashItem {
@@ -113,8 +113,8 @@ const filterItems = (q: string) => {
 interface Slash { open: boolean; query: string; index: number; x: number; y: number; range: Range }
 const CLOSED: Slash = { open: false, query: "", index: 0, x: 0, y: 0, range: { from: 0, to: 0 } };
 
-interface WikiMenu { open: boolean; query: string; index: number; x: number; y: number; range: Range }
-const WIKI_CLOSED: WikiMenu = { open: false, query: "", index: 0, x: 0, y: 0, range: { from: 0, to: 0 } };
+interface WikiMenu { open: boolean; query: string; label: string; index: number; x: number; y: number; range: Range }
+const WIKI_CLOSED: WikiMenu = { open: false, query: "", label: "", index: 0, x: 0, y: 0, range: { from: 0, to: 0 } };
 
 /** tiptap-markdown only tightens bullet/ordered lists. Without this, todo lists save with blank lines between items. */
 const TightTaskList = Extension.create({
@@ -199,11 +199,12 @@ export function BlockEditor({ value, onChange, path }: { value: string; onChange
       if (wikiRef.current.open) setWiki(WIKI_CLOSED);
       return;
     }
-    const query = text.slice(at + 2);
-    if (query.includes("[[") || query.includes("]]")) {
+    const raw = text.slice(at + 2);
+    if (raw.includes("[[") || raw.includes("]]")) {
       if (wikiRef.current.open) setWiki(WIKI_CLOSED);
       return;
     }
+    const { query, label } = splitWikiInput(raw);
     const from = $f.start() + at;
     if (suppressWiki.current === from) return;
     if (searchWikiPages(pagesRef.current, query, pathRef.current).length === 0) {
@@ -217,6 +218,7 @@ export function BlockEditor({ value, onChange, path }: { value: string; onChange
     setWiki({
       open: true,
       query,
+      label,
       index: prev.open && prev.query === query ? prev.index : 0,
       x: c.left - box.left,
       y: c.bottom - box.top + 6,
@@ -224,9 +226,9 @@ export function BlockEditor({ value, onChange, path }: { value: string; onChange
     });
   };
 
-  const insertWiki = (ed: Editor, range: Range, page: WikiPage) => {
+  const insertWiki = (ed: Editor, range: Range, page: WikiPage, label = "") => {
     const target = linkTargetFor(page, pagesRef.current, vaultRef.current);
-    ed.chain().focus().deleteRange(range).insertContent({ type: "wikiLink", attrs: { target, label: "" } }).run();
+    ed.chain().focus().deleteRange(range).insertContent({ type: "wikiLink", attrs: { target, label: label.trim() } }).run();
     setWiki(WIKI_CLOSED);
   };
 
@@ -277,7 +279,7 @@ export function BlockEditor({ value, onChange, path }: { value: string; onChange
           }
           if (hits.length > 0 && e.key === "Enter") {
             e.preventDefault();
-            insertWiki(ed, w.range, hits[Math.min(w.index, hits.length - 1)]);
+            insertWiki(ed, w.range, hits[Math.min(w.index, hits.length - 1)], w.label);
             return true;
           }
           if (e.key === "Escape") {
@@ -412,7 +414,7 @@ export function BlockEditor({ value, onChange, path }: { value: string; onChange
           <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().deleteColumn().run()} title="Delete column" className="table-tool">
             <Trash2 size={13} /> Column
           </button>
-          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().deleteTable().run()} title="Delete table" className="table-tool text-danger">
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().deleteTable().run()} title="Delete table" className="table-tool table-tool-danger">
             <Trash2 size={13} /> Table
           </button>
         </div>
@@ -422,67 +424,70 @@ export function BlockEditor({ value, onChange, path }: { value: string; onChange
 
       {wiki.open && editor && wikiItems.length > 0 && (
         <div
-          ref={wikiListRef}
-          role="listbox"
-          aria-label="Link to page"
           style={{ left: wiki.x + 24, top: wiki.y }}
-          className="absolute z-30 max-h-80 w-76 overflow-y-auto rounded-input border border-line2 bg-surface p-1 text-[13px] shadow-[0_8px_28px_rgb(0_0_0/0.16)] transition-[opacity,transform] duration-100 starting:translate-y-1 starting:opacity-0"
+          className="absolute z-30 flex max-h-80 w-76 flex-col overflow-hidden rounded-input border border-line2 bg-surface p-1 text-[13px] shadow-[0_8px_28px_rgb(0_0_0/0.16)] transition-[opacity,transform] duration-100 starting:translate-y-1 starting:opacity-0"
         >
-          <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-ink3">Link to page</div>
-          {wikiItems.map((p, i) => (
-            <button
-              key={p.path}
-              type="button"
-              role="option"
-              aria-selected={i === wikiIndex}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                insertWiki(editor, wiki.range, p);
-              }}
-              onMouseEnter={() => setWiki((s) => ({ ...s, index: i }))}
-              className={`flex w-full items-center gap-2.5 rounded-chip px-2.5 py-1.5 text-left ${i === wikiIndex ? "bg-sunk" : ""}`}
-            >
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-[6px] border border-line bg-paper text-ink2">
-                <FileText size={14} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium leading-tight">{p.name}</span>
-                <span className="block truncate text-[11.5px] text-ink3">{pageFolder(vault, p, path)}</span>
-              </span>
-            </button>
-          ))}
+          <div className="shrink-0 px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-ink3">Link to page</div>
+          <div ref={wikiListRef} role="listbox" aria-label="Link to page" className="min-h-0 flex-1 overflow-y-auto">
+            {wikiItems.map((p, i) => (
+              <button
+                key={p.path}
+                type="button"
+                role="option"
+                aria-selected={i === wikiIndex}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  insertWiki(editor, wiki.range, p, wiki.label);
+                }}
+                onMouseEnter={() => setWiki((s) => ({ ...s, index: i }))}
+                className={`flex w-full items-center gap-2.5 rounded-chip px-2.5 py-1.5 text-left ${i === wikiIndex ? "bg-sunk" : ""}`}
+              >
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-input border border-line bg-paper text-ink2">
+                  <FileText size={14} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium leading-tight">{p.name}</span>
+                  <span className="block truncate text-[12px] text-ink3">{pageFolder(vault, p, path)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-1 flex shrink-0 items-center justify-between gap-2 border-t border-line px-2.5 pb-1 pt-1.5 text-[11px] text-ink3">
+            <span>↑ ↓ to move · Enter to link</span>
+            <span>| adds a label</span>
+          </div>
         </div>
       )}
 
       {slash.open && editor && items.length > 0 && (
         <div
-          ref={listRef}
-          role="listbox"
           style={{ left: slash.x + 24, top: slash.y }}
-          className="absolute z-30 max-h-80 w-72 overflow-y-auto rounded-input border border-line2 bg-surface p-1 text-[13px] shadow-[0_8px_28px_rgb(0_0_0/0.16)] transition-[opacity,transform] duration-100 starting:translate-y-1 starting:opacity-0"
+          className="absolute z-30 flex max-h-80 w-72 flex-col overflow-hidden rounded-input border border-line2 bg-surface p-1 text-[13px] shadow-[0_8px_28px_rgb(0_0_0/0.16)] transition-[opacity,transform] duration-100 starting:translate-y-1 starting:opacity-0"
         >
-          <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-ink3">Blocks</div>
-          {items.map((it, i) => {
-            const Icon = it.icon;
-            return (
-              <button
-                key={it.id}
-                role="option"
-                aria-selected={i === safeIndex}
-                onMouseDown={(e) => { e.preventDefault(); it.run(editor, slash.range); setSlash(CLOSED); }}
-                onMouseEnter={() => setSlash((s) => ({ ...s, index: i }))}
-                className={`flex w-full items-center gap-2.5 rounded-chip px-2.5 py-1.5 text-left ${i === safeIndex ? "bg-sunk" : ""}`}
-              >
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-[6px] border border-line bg-paper text-ink2">
-                  <Icon size={14} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium leading-tight">{it.label}</span>
-                  <span className="block truncate text-[12px] text-ink3">{it.hint}</span>
-                </span>
-              </button>
-            );
-          })}
+          <div className="shrink-0 px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-ink3">Blocks</div>
+          <div ref={listRef} role="listbox" aria-label="Insert block" className="min-h-0 flex-1 overflow-y-auto">
+            {items.map((it, i) => {
+              const Icon = it.icon;
+              return (
+                <button
+                  key={it.id}
+                  role="option"
+                  aria-selected={i === safeIndex}
+                  onMouseDown={(e) => { e.preventDefault(); it.run(editor, slash.range); setSlash(CLOSED); }}
+                  onMouseEnter={() => setSlash((s) => ({ ...s, index: i }))}
+                  className={`flex w-full items-center gap-2.5 rounded-chip px-2.5 py-1.5 text-left ${i === safeIndex ? "bg-sunk" : ""}`}
+                >
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-input border border-line bg-paper text-ink2">
+                    <Icon size={14} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium leading-tight">{it.label}</span>
+                    <span className="block truncate text-[12px] text-ink3">{it.hint}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

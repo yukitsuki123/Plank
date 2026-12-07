@@ -73,7 +73,7 @@ function WikiLinkView({ node, extension, selected }: NodeViewProps) {
         data-broken={page ? undefined : "1"}
         className={`wiki-link ${selected ? "wiki-link-selected" : ""}`}
       >
-        <FileText size={11} className="shrink-0 opacity-70" />
+        <FileText size={12} className="shrink-0 opacity-70" />
         <span>{text}</span>
       </button>
     </NodeViewWrapper>

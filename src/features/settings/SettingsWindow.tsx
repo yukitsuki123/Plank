@@ -29,6 +29,23 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
   );
 }
 
+function Code({ children }: { children: React.ReactNode }) {
+  return (
+    <code className="rounded-chip border border-line bg-sunk px-1.5 py-0.5 font-mono text-[11.5px] text-ink2">
+      {children}
+    </code>
+  );
+}
+
+function LinkExample({ code, children }: { code: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Code>{code}</Code>
+      <span className="text-[12.5px] leading-snug text-ink3">{children}</span>
+    </div>
+  );
+}
+
 function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
   return (
     <div role="radiogroup" className="flex rounded-input border border-line2 p-0.5 text-[13px]">
@@ -233,6 +250,21 @@ export function SettingsWindow() {
                 aria-label="Text size"
               />
             </Row>
+            <div className="border-b border-line py-4 last:border-0">
+              <div className="text-[14px] font-medium">Page links</div>
+              <div className="mt-0.5 text-[12.5px] leading-snug text-ink3">
+                Type <Code>[[</Code> in a note to open the page picker. Move with ↑ ↓, press Enter to link, or close the brackets yourself.
+              </div>
+              <div className="mt-3 grid gap-1.5">
+                <LinkExample code="[[Page]]">Link to a page by name.</LinkExample>
+                <LinkExample code="[[Page|Label]]">Show Label instead of the page name.</LinkExample>
+                <LinkExample code="[[Folder/Page]]">Use the path when two pages share a name.</LinkExample>
+                <LinkExample code="[[Page#Section]]">Keep a section reference in the link.</LinkExample>
+              </div>
+              <div className="mt-2.5 text-[12px] leading-snug text-ink3">
+                Start with <Code>/</Code> to link from the vault root. You can also type a link by hand in Blocks or Markdown mode.
+              </div>
+            </div>
           </>
         )}
 

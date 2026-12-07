@@ -156,12 +156,12 @@ dialog.sheet[open]::backdrop { opacity: 1; }
 .page .ProseMirror li > p { margin: 0; }
 .page .ProseMirror blockquote { margin: 0.6em 0; padding-left: 1em; border-left: 2px solid var(--line-2); color: var(--ink-2); }
 .page .ProseMirror hr { border: 0; border-top: 1px solid var(--line-2); margin: 1.4em 0; }
-.page .ProseMirror code { font-family: var(--font-mono); font-size: 0.86em; background: var(--sunk); padding: 0.1em 0.35em; border-radius: 4px; }
-.page .ProseMirror pre { font-family: var(--font-mono); font-size: 0.86em; background: var(--sunk); padding: 0.8em 1em; border-radius: 8px; overflow: auto; }
+.page .ProseMirror code { font-family: var(--font-mono); font-size: 0.86em; background: var(--sunk); padding: 0.1em 0.35em; border-radius: var(--radius-chip); }
+.page .ProseMirror pre { font-family: var(--font-mono); font-size: 0.86em; background: var(--sunk); padding: 0.8em 1em; border-radius: var(--radius-card); overflow: auto; }
 .page .ProseMirror pre code { background: none; padding: 0; }
 .page .ProseMirror a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .page .ProseMirror a.editor-link { cursor: pointer; }
-.page .ProseMirror img { display: block; max-width: 100%; height: auto; margin: 0.6em 0; border-radius: 8px; }
+.page .ProseMirror img { display: block; max-width: 100%; height: auto; margin: 0.6em 0; border-radius: var(--radius-card); }
 .page .ProseMirror .tableWrapper { overflow-x: auto; margin: 0.8em 0; }
 .page .ProseMirror table { border-collapse: collapse; table-layout: fixed; width: 100%; margin: 0; overflow: hidden; }
 .page .ProseMirror th, .page .ProseMirror td { position: relative; min-width: 64px; border: 1px solid var(--line-2); padding: 6px 10px; vertical-align: top; }
@@ -170,14 +170,22 @@ dialog.sheet[open]::backdrop { opacity: 1; }
 .page .ProseMirror .selectedCell::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: color-mix(in oklab, var(--accent) 14%, transparent); }
 .page .ProseMirror .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; pointer-events: none; background: var(--accent); }
 .page .ProseMirror.resize-cursor { cursor: col-resize; }
-.table-tool { display: inline-flex; align-items: center; gap: 4px; border-radius: var(--radius-chip); padding: 2px 6px; color: var(--ink-2); }
+.table-tool { display: inline-flex; align-items: center; gap: 4px; border-radius: var(--radius-chip); padding: 2px 6px; color: var(--ink-2); font-weight: 500; transition: background 120ms, color 120ms; }
 .table-tool:hover { background: var(--sunk); color: var(--ink); }
-.callout { --callout-accent: var(--blue-fg); --callout-bg: var(--blue-bg); margin: 0.8em 0; border: 1px solid color-mix(in oklab, var(--callout-accent) 18%, transparent); border-left: 3px solid var(--callout-accent); border-radius: 8px; background: var(--callout-bg); padding: 0.5em 0.8em 0.6em; }
+.table-tool-danger { color: var(--danger); }
+.table-tool-danger:hover { background: color-mix(in oklab, var(--danger) 12%, transparent); color: var(--danger); }
+.callout { --callout-accent: var(--blue-fg); --callout-bg: var(--blue-bg); margin: 0.8em 0; border: 1px solid color-mix(in oklab, var(--callout-accent) 18%, transparent); border-left: 3px solid var(--callout-accent); border-radius: var(--radius-card); background: var(--callout-bg); padding: 0.5em 0.8em 0.6em; }
 .callout-head { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
 .callout-icon { display: flex; color: var(--callout-accent); }
-.callout-type { appearance: none; border: 0; background: transparent; color: var(--callout-accent); font: inherit; font-size: 11.5px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; padding: 0 2px; outline: none; cursor: pointer; }
-.callout-title { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; padding: 1px 2px; border-radius: 4px; outline: none; }
+.callout-type-wrap { display: inline-flex; align-items: center; border-radius: var(--radius-chip); padding: 1px 2px; color: var(--callout-accent); transition: background 120ms; }
+.callout-type-wrap:hover { background: color-mix(in oklab, var(--callout-accent) 10%, transparent); }
+.callout-type-wrap:focus-within { outline: 2px solid color-mix(in oklab, var(--callout-accent) 55%, transparent); outline-offset: 1px; }
+.callout-type { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; font-size: 11.5px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; padding: 0; outline: none; cursor: pointer; }
+.callout-type-chevron { margin-left: 1px; color: var(--callout-accent); opacity: 0.7; pointer-events: none; }
+.callout-title { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; padding: 1px 4px; border-radius: var(--radius-chip); outline: none; }
+.callout-title::placeholder { color: var(--ink-3); }
 .callout-title:focus { background: color-mix(in oklab, var(--surface) 65%, transparent); }
+.callout-title:focus-visible { outline: 2px solid color-mix(in oklab, var(--accent) 45%, transparent); outline-offset: 1px; }
 .callout-body { color: var(--ink); }
 .callout-body > *:first-child { margin-top: 0; }
 .callout-body > *:last-child { margin-bottom: 0; }
@@ -193,13 +201,16 @@ dialog.sheet[open]::backdrop { opacity: 1; }
 .wiki-link-selected { outline: 2px solid color-mix(in oklab, var(--accent) 45%, transparent); outline-offset: 2px; }
 .wiki-link[data-broken="1"] { border-style: dashed; border-color: color-mix(in oklab, var(--rose-fg) 45%, var(--line)); background: color-mix(in oklab, var(--rose-fg) 7%, transparent); color: var(--rose-fg); }
 .wiki-link[data-broken="1"]:hover { background: color-mix(in oklab, var(--rose-fg) 14%, transparent); }
+.date-chip { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; border: 1px solid var(--line-2); border-radius: var(--radius-chip); background: var(--sunk); padding: 0 5px 1px; color: var(--ink-2); font-family: var(--ui-font); font-size: 0.9em; font-weight: 500; line-height: 1.35; vertical-align: baseline; cursor: pointer; transition: background 120ms, border-color 120ms, color 120ms; }
+.date-chip:hover { border-color: color-mix(in oklab, var(--accent) 45%, var(--line)); color: var(--ink); }
+.date-chip[data-selected="1"] { outline: 2px solid color-mix(in oklab, var(--accent) 45%, transparent); outline-offset: 2px; }
 .html-embed-preview > *:first-child { margin-top: 0; }
 .html-embed-preview > *:last-child { margin-bottom: 0; }
 .html-embed-preview img, .html-embed-preview iframe, .html-embed-preview video { max-width: 100%; }
-.html-embed-preview iframe { border: 0; border-radius: 8px; }
+.html-embed-preview iframe { border: 0; border-radius: var(--radius-card); }
 .page .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--ink-3); float: left; height: 0; pointer-events: none; }
 .page .ProseMirror .ProseMirror-dropcursor { background: var(--accent) !important; height: 2px !important; }
-.page .ProseMirror-selectednode { outline: 2px solid color-mix(in oklab, var(--accent) 45%, transparent); outline-offset: 2px; border-radius: 4px; }
+.page .ProseMirror-selectednode { outline: 2px solid color-mix(in oklab, var(--accent) 45%, transparent); outline-offset: 2px; border-radius: var(--radius-chip); }
 
 .page ul[data-type="taskList"] { list-style: none; padding-left: 0; }
 .page ul[data-type="taskList"] ul[data-type="taskList"] { padding-left: 1.5em; margin: 0; }
@@ -208,7 +219,7 @@ dialog.sheet[open]::backdrop { opacity: 1; }
 .page ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
 .page ul[data-type="taskList"] li[data-checked="true"] > div { color: var(--ink-3); text-decoration: line-through; text-decoration-color: var(--line-2); }
 .page ul[data-type="taskList"] input[type="checkbox"] {
-  appearance: none; width: 16px; height: 16px; margin: 0; border-radius: 4px;
+  appearance: none; width: 16px; height: 16px; margin: 0; border-radius: var(--radius-chip);
   border: 1.5px solid var(--line-2); background: var(--surface); display: block;
   transition: background 120ms, border-color 120ms;
 }
@@ -231,9 +242,20 @@ dialog.sheet[open]::backdrop { opacity: 1; }
 
 /* ---------- optional glass look ---------- */
 /* Switched by useGlass() with data-glass on <html>. No transparent native
-   window is needed: the wallpaper sits behind ordinary, translucent panels. */
+   window is needed: the wallpaper sits behind ordinary, translucent panels.
+   It is blurred once on its own fixed layer. Blurring every panel separately
+   with backdrop-filter forced the GPU to sample the same large image dozens
+   of times and made the app feel heavy. */
 :root[data-glass="on"] body {
   background-color: var(--paper);
+  isolation: isolate;
+}
+
+:root[data-glass="on"] body::before {
+  content: "";
+  position: fixed;
+  inset: calc(-2 * var(--glass-blur, 14px));
+  z-index: -1;
   background-image: var(--wallpaper, linear-gradient(
     135deg,
     color-mix(in oklab, var(--accent) 22%, var(--paper)),
@@ -243,10 +265,11 @@ dialog.sheet[open]::backdrop { opacity: 1; }
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
-  background-attachment: fixed;
+  filter: blur(var(--glass-blur, 14px)) saturate(112%);
+  pointer-events: none;
 }
 
-/* Only structural surfaces get blurred. Text, chips and canvas stay crisp. */
+/* Structural surfaces are translucent. Text, chips and canvas stay crisp. */
 :root[data-glass="on"] [data-panel],
 :root[data-glass="on"] .bg-side,
 :root[data-glass="on"] .bg-paper,
@@ -254,8 +277,6 @@ dialog.sheet[open]::backdrop { opacity: 1; }
 :root[data-glass="on"] .bg-sunk,
 :root[data-glass="on"] dialog.sheet {
   background-color: color-mix(in srgb, var(--surface) var(--glass-alpha, 78%), transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(135%);
-  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(135%);
 }
 
 :root[data-glass="on"] .bg-side {
@@ -269,16 +290,8 @@ dialog.sheet[open]::backdrop { opacity: 1; }
 :root[data-glass="on"] dialog.sheet {
   border-color: color-mix(in srgb, var(--line-2) 70%, transparent);
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.08);
-}
-
-/* If the browser cannot blur, keep the wallpaper readable through a tint. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root[data-glass="on"] [data-panel],
-  :root[data-glass="on"] .bg-side,
-  :root[data-glass="on"] .bg-paper,
-  :root[data-glass="on"] .bg-surface,
-  :root[data-glass="on"] .bg-sunk,
-  :root[data-glass="on"] dialog.sheet {
-    background-color: color-mix(in srgb, var(--surface) 92%, transparent);
-  }
+  /* One dialog at a time: keep this frosted so text behind it cannot bleed
+     through. The wallpaper layer behind it is already blurred for the panels. */
+  -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(112%);
+  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(112%);
 }

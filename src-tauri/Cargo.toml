@@ -22,6 +22,7 @@ walkdir = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 notify = "6"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 
 [profile.release]
 lto = true

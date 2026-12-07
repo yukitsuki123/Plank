@@ -37,6 +37,15 @@ export function pageFolder(vault: string | null, page: WikiPage, currentPath: st
   return rel || "Vault";
 }
 
+/** Splits the text typed after `[[` into the page query and an optional label.
+ *  A pipe is part of the wiki-link syntax, so it must not filter the picker. */
+export function splitWikiInput(raw: string): { query: string; label: string } {
+  const bar = raw.indexOf("|");
+  return bar === -1
+    ? { query: raw, label: "" }
+    : { query: raw.slice(0, bar), label: raw.slice(bar + 1) };
+}
+
 /** Filters and orders pages for the `[[` picker: same-folder and name matches first. */
 export function searchWikiPages(pages: WikiPage[], query: string, currentPath: string): WikiPage[] {
   const q = query.trim().toLowerCase();

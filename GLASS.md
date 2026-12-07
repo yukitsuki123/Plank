@@ -8,12 +8,16 @@ translucent panels.
 
 - `useGlass()` runs in both windows (main and settings) and sets `data-glass="on"` on
   `<html>` when `settings.glass` is true.
-- The wallpaper is drawn on `body`. If none is set, or the stored file is missing, a
-  theme-aware gradient is used instead, so the app always looks normal.
-- Structural surfaces (resizable panels, `bg-side`, `bg-paper`, `bg-surface`, `bg-sunk`
-  and `dialog.sheet`) get a translucent background plus `backdrop-filter: blur(...)`.
-- Text, chips and the Excalidraw canvas are not blurred; only the panels behind them are.
-- Browsers without `backdrop-filter` get a mostly opaque tint instead of a broken layout.
+- The wallpaper is drawn on a fixed layer behind the app. If none is set, or the stored
+  file is missing, a theme-aware gradient is used instead, so the app always looks normal.
+- That layer is blurred once with `filter: blur(...)`. Structural surfaces (resizable
+  panels, `bg-side`, `bg-paper`, `bg-surface`, `bg-sunk` and `dialog.sheet`) are just
+  translucent; they do not run `backdrop-filter` individually. This keeps the glass look
+  while avoiding dozens of GPU samples of the same large image.
+- Text, chips and the Excalidraw canvas are not blurred.
+- The blob URL for the wallpaper is cached for the life of the window, so toggling glass or
+  changing blur/opacity does not read and decode the file again. Replacing the wallpaper
+  swaps the URL after the new bytes arrive, so there is no blank flash.
 
 ## Settings
 
@@ -33,14 +37,18 @@ events keep the two windows in sync.
 
 Rust owns the image. The page never gets filesystem access to it.
 
-- `set_wallpaper(path)` copies a JPG, PNG or WebP (max 15 MB) into
-  `app_config_dir/wallpaper/` and returns a generated `wallpaper-<timestamp>.<ext>` name.
-  Older wallpaper files are removed.
-- `read_wallpaper(name)` returns the bytes. Names are validated: no separators, no `..`,
-  and the extension must be one of the four allowed ones.
+- `set_wallpaper(path)` accepts a JPG, PNG or WebP (max 15 MB) and stores it in
+  `app_config_dir/wallpaper/`. Images whose longest edge is over 2560 px are decoded,
+  rotated from EXIF, shrunk to fit 2560 px and stored as JPEG at quality 82 (PNG when the
+  image has real transparency). Small images are copied byte for byte. Older wallpaper
+  files are removed, and the generated `wallpaper-<milliseconds>.<ext>` name is returned.
+- Processing runs on a blocking worker, so picking a large photo does not freeze the UI.
+- `read_wallpaper(name)` returns raw bytes as an `ArrayBuffer` (`tauri::ipc::Response`),
+  not a JSON number array. Names are validated: no separators, no `..`, and the extension
+  must be one of the four allowed ones.
 - `clear_wallpaper()` removes stored wallpaper files.
 - The frontend turns the bytes into a blob URL, sets `--wallpaper`, and revokes the URL
-  when it changes or the hook unmounts.
+  when the wallpaper changes or the window closes.
 
 ## Files
 

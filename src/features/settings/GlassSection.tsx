@@ -62,7 +62,7 @@ export function GlassSection() {
       </Line>
       {glass && (
         <>
-          <Line title="Wallpaper" hint={wallpaper ? "Your image is copied into the app, the original can move." : "Using the built-in gradient. JPG, PNG or WebP up to 15 MB."}>
+          <Line title="Wallpaper" hint={wallpaper ? "Your image is copied into the app and large pictures are resized. The original can move." : "Using the built-in gradient. JPG, PNG or WebP up to 15 MB."}>
             <div className="flex gap-2">
               <button onClick={() => void pick()} className={btn}><ImagePlus size={14} /> Choose…</button>
               {wallpaper && <button onClick={() => void remove()} className={btn}><Trash2 size={14} /> Remove</button>}

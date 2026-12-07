@@ -10,27 +10,27 @@ const TEMPLATES = [
     label: "Embed",
     icon: Sparkles,
     html: `<iframe
-  src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-  title="Embedded video"
-  style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px"
-  allowfullscreen
+  src="https://www.openstreetmap.org/export/embed.html?bbox=-0.138%2C51.500%2C-0.100%2C51.515&layer=mapnik"
+  title="Embedded map"
+  style="width:100%;height:280px;border:0;border-radius:var(--radius-card)"
+  loading="lazy"
 ></iframe>`,
   },
   {
     id: "card",
     label: "Card",
     icon: FileCode2,
-    html: `<div style="padding:16px 18px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface);color:var(--ink)">
-  <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)">Embedded HTML</div>
-  <div style="font-size:18px;font-weight:650;margin-top:4px">Your card title</div>
-  <p style="margin:6px 0 0;color:var(--ink-2)">A small HTML block inside the note.</p>
+    html: `<div style="padding:16px 18px;border:1px solid var(--line-2);border-radius:var(--radius-card);background:var(--surface);color:var(--ink);font-family:var(--ui-font)">
+  <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)">Note</div>
+  <div style="font-size:16px;font-weight:650;margin-top:4px">Card title</div>
+  <p style="margin:6px 0 0;color:var(--ink-2);font-size:13.5px;line-height:1.5">A small HTML block inside the note.</p>
 </div>`,
   },
   {
     id: "details",
     label: "Details",
     icon: Code2,
-    html: `<details style="padding:10px 12px;border:1px solid var(--line-2);border-radius:10px">
+    html: `<details style="padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--radius-card);font-family:var(--ui-font);font-size:13.5px">
   <summary style="cursor:pointer;font-weight:600">Click to expand</summary>
   <p style="margin:8px 0 0;color:var(--ink-2)">Hidden content goes here.</p>
 </details>`,
@@ -42,7 +42,9 @@ function sanitize(raw: string): string {
   if (!raw.trim()) return "";
   const doc = new DOMParser().parseFromString(raw, "text/html");
   const root = doc.body;
-  root.querySelectorAll("script,object,embed,meta,base,link").forEach((el) => el.remove());
+  // `style` would escape the block and restyle the whole editor, so it is
+  // stripped along with active content. Inline `style` attributes stay.
+  root.querySelectorAll("script,style,object,embed,meta,base,link").forEach((el) => el.remove());
   root.querySelectorAll("form").forEach((form) => form.replaceWith(...Array.from(form.childNodes)));
   root.querySelectorAll("iframe").forEach((el) => {
     el.removeAttribute("srcdoc");
@@ -98,8 +100,8 @@ function HtmlBlockView({ node, updateAttributes, selected }: NodeViewProps) {
             <Code2 size={13} />
           </span>
           <div className="min-w-0 leading-tight">
-            <div className="truncate text-[12.5px] font-semibold">HTML embed</div>
-            <div className="text-[10.5px] uppercase tracking-wide text-ink3">
+            <div className="truncate text-[12.5px] font-semibold">HTML block</div>
+            <div className="text-[11px] uppercase tracking-wide text-ink3">
               {hasHtml ? `${lines} ${lines === 1 ? "line" : "lines"}` : "Empty"}
             </div>
           </div>
@@ -180,7 +182,7 @@ function HtmlBlockView({ node, updateAttributes, selected }: NodeViewProps) {
             </div>
           )}
           {hasHtml && (
-            <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-chip bg-ink/80 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-paper opacity-0 transition-opacity group-hover/html:opacity-100">
+            <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-chip bg-ink/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-paper opacity-0 transition-opacity group-hover/html:opacity-100">
               HTML
             </span>
           )}
@@ -213,7 +215,7 @@ function HtmlBlockView({ node, updateAttributes, selected }: NodeViewProps) {
                 });
               }}
               onScroll={(e) => { if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop; }}
-              placeholder="<div>Your HTML here...</div>"
+              placeholder="<div>Your HTML here…</div>"
               spellCheck={false}
               autoCapitalize="off"
               autoCorrect="off"

@@ -337,13 +337,18 @@ fn wallpaper_dir(app: &AppHandle) -> R<PathBuf> {
 }
 
 #[tauri::command]
-fn set_wallpaper(app: AppHandle, path: String) -> R<String> {
-    glass::copy_wallpaper(Path::new(&path), &wallpaper_dir(&app)?)
+async fn set_wallpaper(app: AppHandle, path: String) -> R<String> {
+    let dir = wallpaper_dir(&app)?;
+    // Decoding and shrinking a large photo takes long enough to block the UI.
+    tauri::async_runtime::spawn_blocking(move || glass::copy_wallpaper(Path::new(&path), &dir))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn read_wallpaper(app: AppHandle, name: String) -> R<Vec<u8>> {
+fn read_wallpaper(app: AppHandle, name: String) -> R<tauri::ipc::Response> {
     glass::read_wallpaper(&wallpaper_dir(&app)?, &name)
+        .map(|bytes| tauri::ipc::Response::new(bytes))
 }
 
 #[tauri::command]

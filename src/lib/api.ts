@@ -32,7 +32,8 @@ export const api = {
   importTheme: (path: string) => invoke<string>("import_theme", { path }),
   deleteTheme: (file: string) => invoke<void>("delete_theme", { file }),
   setWallpaper: (path: string) => invoke<string>("set_wallpaper", { path }),
-  readWallpaper: (name: string) => invoke<Uint8Array>("read_wallpaper", { name }),
+  // Raw byte responses arrive as an ArrayBuffer, not a JSON number array.
+  readWallpaper: (name: string) => invoke<ArrayBuffer>("read_wallpaper", { name }),
   clearWallpaper: () => invoke<void>("clear_wallpaper"),
 };
 
