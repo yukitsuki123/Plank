@@ -28,9 +28,7 @@ function Crumbs({ path, vault }: { path: string; vault: string }) {
         const here = acc;
         const label = seg.replace(/\.(md|excalidraw)$/i, "");
         const last = i === parts.length - 1;
-        // A note's sub-page folder is hidden in the tree, so link the
-        // breadcrumb to the parent note instead of an invisible folder.
-        const node = findNode(tree, here) ?? findNode(tree, `${here}.md`);
+        const node = findNode(tree, here);
         return (
           <span key={here} className="flex min-w-0 items-center gap-1.5">
             <span className="text-ink3">/</span>

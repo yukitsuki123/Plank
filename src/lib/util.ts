@@ -6,18 +6,6 @@ export const dirname = (p: string) => p.replace(/[\\/][^\\/]*$/, "") || p;
 export const basename = (p: string) => p.split(/[\\/]/).pop() ?? p;
 export const stem = (name: string) => name.replace(/\.md$/i, "");
 
-/** Folder that holds a note's sub-pages (`Project.md` -> `Project/`). */
-export function subPageDir(notePath: string): string {
-  return joinPath(dirname(notePath), stem(basename(notePath)));
-}
-
-/** The folder a node drops into: folders/boards themselves, or a note's sub-page folder. */
-export function nodeContainer(node: TreeNode): string | null {
-  if (node.kind === "folder" || node.kind === "board") return node.path;
-  if (node.kind === "note" && node.children.length > 0) return subPageDir(node.path);
-  return null;
-}
-
 export function findNode(tree: TreeNode[], path: string): TreeNode | null {
   for (const n of tree) {
     if (n.path === path) return n;

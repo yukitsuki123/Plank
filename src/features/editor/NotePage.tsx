@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FilePlus, Maximize2, X } from "lucide-react";
+import { Maximize2, X } from "lucide-react";
 import { api, errText } from "../../lib/api";
 import type { ColumnView, Meta } from "../../lib/types";
 import { basename, dirname, findNode, progressOf, stem, toLayout, sameNote } from "../../lib/util";
@@ -9,7 +9,6 @@ import { BlockEditor } from "./BlockEditor";
 import { SourceEditor } from "./SourceEditor";
 import { registerFlush } from "../../store/flush";
 import { todayValue } from "../../store/dialog";
-import { createSubPage } from "../tree/actions";
 
 type Mode = "block" | "source";
 interface Snap { meta: Meta; body: string }
@@ -151,13 +150,8 @@ export function NotePage({ path, compact, onClose, onExpand }: { path: string; c
     if (!v || v === stem(basename(path))) return;
     await flushRef.current();
     try {
-      const oldSub = await api.subpageFolder(path);
       const next = await api.renameEntry(path, v);
       pathChanged(path, next);
-      if (oldSub) {
-        const newSub = await api.subpageFolder(next);
-        if (newSub) pathChanged(oldSub, newSub);
-      }
       await refreshTree();
     } catch (e) {
       notify(errText(e));
@@ -197,15 +191,6 @@ export function NotePage({ path, compact, onClose, onExpand }: { path: string; c
             </>
           )}
           <span aria-live="polite" className={`min-w-16 transition-opacity duration-150 ${saving ? "opacity-100" : "opacity-0"}`}>Saving…</span>
-          {!isCard && (
-            <button
-              onClick={() => void createSubPage(path)}
-              title="New sub-page"
-              className="flex items-center gap-1 rounded-chip px-1.5 py-1 text-ink3 transition-colors hover:bg-sunk hover:text-ink"
-            >
-              <FilePlus size={14} /> <span className="text-[12px]">Sub-page</span>
-            </button>
-          )}
         </div>
         <div role="tablist" aria-label="Editor mode" className="flex rounded-input border border-line p-0.5 text-[12.5px]">
           {(["block", "source"] as const).map((m) => (
@@ -305,7 +290,7 @@ export function NotePage({ path, compact, onClose, onExpand }: { path: string; c
 
             <div className="mt-5" style={mode === "source" ? { height: "max(60vh, 420px)" } : undefined}>
               {mode === "block" ? (
-                <BlockEditor key={`b${rev}`} value={initial} onChange={editBody} />              ) : (
+                <BlockEditor key={`b${rev}`} value={initial} onChange={editBody} path={path} />              ) : (
                 <SourceEditor key={`s${rev}`} value={initial} onChange={editBody} />
               )}
             </div>

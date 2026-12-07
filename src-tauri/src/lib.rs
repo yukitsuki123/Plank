@@ -183,18 +183,6 @@ fn create_folder(state: State<'_, AppState>, dir: String, name: String) -> R<Str
 }
 
 #[tauri::command]
-fn ensure_subpage_folder(state: State<'_, AppState>, path: String) -> R<String> {
-    let (root, p) = inside(&state, &path)?;
-    Ok(vault::ensure_subpage_folder(&root, &p)?.to_string_lossy().to_string())
-}
-
-#[tauri::command]
-fn subpage_folder(state: State<'_, AppState>, path: String) -> R<Option<String>> {
-    let (_, p) = inside(&state, &path)?;
-    Ok(vault::find_subpage_folder(&p).map(|p| p.to_string_lossy().to_string()))
-}
-
-#[tauri::command]
 fn create_board(state: State<'_, AppState>, dir: String, name: String) -> R<String> {
     let (_, d) = inside(&state, &dir)?;
     Ok(board::create_board(&d, &name)?.to_string_lossy().to_string())
@@ -382,8 +370,6 @@ pub fn run() {
             write_note,
             create_note,
             create_folder,
-            ensure_subpage_folder,
-            subpage_folder,
             create_board,
             rename_entry,
             move_entry,

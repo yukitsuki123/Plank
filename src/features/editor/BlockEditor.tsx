@@ -35,12 +35,16 @@ import {
   Rows,
   Columns3,
   Trash2,
+  FileText,
 } from "lucide-react";
 import { HtmlBlock } from "./HtmlBlock";
 import { Callout } from "./Callout";
 import { DateTime, localNow } from "./DateTimeNode";
+import { WikiLink } from "./WikiLink";
 import { askDateTime, askLink, askText } from "../../store/dialog";
 import { openExternal } from "../../lib/open";
+import { useApp } from "../../store/app";
+import { collectWikiPages, linkTargetFor, pageFolder, searchWikiPages, type WikiPage } from "../../lib/wiki";
 
 type Range = { from: number; to: number };
 interface SlashItem {
@@ -109,6 +113,9 @@ const filterItems = (q: string) => {
 interface Slash { open: boolean; query: string; index: number; x: number; y: number; range: Range }
 const CLOSED: Slash = { open: false, query: "", index: 0, x: 0, y: 0, range: { from: 0, to: 0 } };
 
+interface WikiMenu { open: boolean; query: string; index: number; x: number; y: number; range: Range }
+const WIKI_CLOSED: WikiMenu = { open: false, query: "", index: 0, x: 0, y: 0, range: { from: 0, to: 0 } };
+
 /** tiptap-markdown only tightens bullet/ordered lists. Without this, todo lists save with blank lines between items. */
 const TightTaskList = Extension.create({
   name: "tightTaskList",
@@ -119,10 +126,14 @@ const TightTaskList = Extension.create({
 
 const getMd = (e: Editor) => (e.storage as unknown as { markdown: { getMarkdown(): string } }).markdown.getMarkdown();
 
-export function BlockEditor({ value, onChange }: { value: string; onChange: (md: string) => void }) {
+export function BlockEditor({ value, onChange, path }: { value: string; onChange: (md: string) => void; path: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const cb = useRef(onChange);
   cb.current = onChange;
+
+  const tree = useApp((s) => s.tree);
+  const vault = useApp((s) => s.vault);
+  const pages = useMemo(() => collectWikiPages(tree), [tree]);
 
   const [slash, setSlash] = useState<Slash>(CLOSED);
   const slashRef = useRef<Slash>(CLOSED);
@@ -130,6 +141,18 @@ export function BlockEditor({ value, onChange }: { value: string; onChange: (md:
   const suppress = useRef<number | null>(null);
   const edRef = useRef<Editor | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+
+  const [wiki, setWiki] = useState<WikiMenu>(WIKI_CLOSED);
+  const wikiRef = useRef<WikiMenu>(WIKI_CLOSED);
+  wikiRef.current = wiki;
+  const suppressWiki = useRef<number | null>(null);
+  const wikiListRef = useRef<HTMLDivElement>(null);
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
+  const pathRef = useRef(path);
+  pathRef.current = path;
+  const vaultRef = useRef(vault);
+  vaultRef.current = vault;
 
   const [handle, setHandle] = useState<{ top: number; pos: number } | null>(null);
   const [tableActive, setTableActive] = useState(false);
@@ -160,6 +183,53 @@ export function BlockEditor({ value, onChange }: { value: string; onChange: (md:
     });
   };
 
+  /** Opens the page picker while the cursor sits after an unclosed `[[`. */
+  const syncWiki = (ed: Editor) => {
+    const { selection } = ed.state;
+    const $f = selection.$from;
+    if (!selection.empty || !$f.parent.isTextblock || $f.parent.type.spec.code) {
+      suppressWiki.current = null;
+      if (wikiRef.current.open) setWiki(WIKI_CLOSED);
+      return;
+    }
+    const text = $f.parent.textBetween(0, $f.parentOffset, undefined, "\uFFFC");
+    const at = text.lastIndexOf("[[");
+    if (at === -1) {
+      suppressWiki.current = null;
+      if (wikiRef.current.open) setWiki(WIKI_CLOSED);
+      return;
+    }
+    const query = text.slice(at + 2);
+    if (query.includes("[[") || query.includes("]]")) {
+      if (wikiRef.current.open) setWiki(WIKI_CLOSED);
+      return;
+    }
+    const from = $f.start() + at;
+    if (suppressWiki.current === from) return;
+    if (searchWikiPages(pagesRef.current, query, pathRef.current).length === 0) {
+      if (wikiRef.current.open) setWiki(WIKI_CLOSED);
+      return;
+    }
+    const box = wrap.current?.getBoundingClientRect();
+    if (!box) return;
+    const c = ed.view.coordsAtPos($f.pos);
+    const prev = wikiRef.current;
+    setWiki({
+      open: true,
+      query,
+      index: prev.open && prev.query === query ? prev.index : 0,
+      x: c.left - box.left,
+      y: c.bottom - box.top + 6,
+      range: { from, to: $f.pos },
+    });
+  };
+
+  const insertWiki = (ed: Editor, range: Range, page: WikiPage) => {
+    const target = linkTargetFor(page, pagesRef.current, vaultRef.current);
+    ed.chain().focus().deleteRange(range).insertContent({ type: "wikiLink", attrs: { target, label: "" } }).run();
+    setWiki(WIKI_CLOSED);
+  };
+
   const editor = useEditor({
     content: value,
     extensions: [
@@ -180,7 +250,8 @@ export function BlockEditor({ value, onChange }: { value: string; onChange: (md:
       Callout,
       DateTime,
       HtmlBlock,
-      Placeholder.configure({ placeholder: "Type '/' for commands..." }),
+      WikiLink.configure({ currentPath: path }),
+      Placeholder.configure({ placeholder: "Type '/' for commands, '[[' to link a page..." }),
       Markdown.configure({ html: true, tightLists: true, bulletListMarker: "-", linkify: false, breaks: false, transformPastedText: true }),
     ],
     editorProps: {
@@ -193,8 +264,30 @@ export function BlockEditor({ value, onChange }: { value: string; onChange: (md:
         return true;
       },
       handleKeyDown: (_view, e) => {
-        const s = slashRef.current;
         const ed = edRef.current;
+        const w = wikiRef.current;
+        if (ed && w.open) {
+          const hits = searchWikiPages(pagesRef.current, w.query, pathRef.current);
+          if (hits.length > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+            e.preventDefault();
+            const step = e.key === "ArrowDown" ? 1 : -1;
+            const idx = Math.min(w.index, hits.length - 1);
+            setWiki({ ...w, index: (idx + step + hits.length) % hits.length });
+            return true;
+          }
+          if (hits.length > 0 && e.key === "Enter") {
+            e.preventDefault();
+            insertWiki(ed, w.range, hits[Math.min(w.index, hits.length - 1)]);
+            return true;
+          }
+          if (e.key === "Escape") {
+            e.preventDefault();
+            suppressWiki.current = w.range.from;
+            setWiki(WIKI_CLOSED);
+            return true;
+          }
+        }
+        const s = slashRef.current;
         if (!s.open || !ed) return false;
         const list = filterItems(s.query);
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -224,10 +317,12 @@ export function BlockEditor({ value, onChange }: { value: string; onChange: (md:
     onUpdate: ({ editor: ed }) => {
       cb.current(getMd(ed));
       syncSlash(ed);
+      syncWiki(ed);
       setTableActive(ed.isActive("table"));
     },
     onSelectionUpdate: ({ editor: ed }) => {
       syncSlash(ed);
+      syncWiki(ed);
       setTableActive(ed.isActive("table"));
     },
   });
@@ -240,6 +335,12 @@ export function BlockEditor({ value, onChange }: { value: string; onChange: (md:
     const el = listRef.current?.querySelector<HTMLElement>("[aria-selected='true']");
     el?.scrollIntoView({ block: "nearest" });
   }, [slash.open, slash.index, slash.query]);
+
+  useEffect(() => {
+    if (!wiki.open) return;
+    const el = wikiListRef.current?.querySelector<HTMLElement>("[aria-selected='true']");
+    el?.scrollIntoView({ block: "nearest" });
+  }, [wiki.open, wiki.index, wiki.query]);
 
   /* block drag handle */
   const onMove = (e: React.MouseEvent) => {
@@ -271,6 +372,11 @@ export function BlockEditor({ value, onChange }: { value: string; onChange: (md:
 
   const items = useMemo(() => filterItems(slash.query), [slash.query]);
   const safeIndex = items.length === 0 ? 0 : Math.min(slash.index, items.length - 1);
+  const wikiItems = useMemo(
+    () => (wiki.open ? searchWikiPages(pages, wiki.query, path) : []),
+    [wiki.open, wiki.query, pages, path],
+  );
+  const wikiIndex = wikiItems.length === 0 ? 0 : Math.min(wiki.index, wikiItems.length - 1);
 
   return (
     <div ref={wrap} className="relative -ml-6 pl-6" onMouseMove={onMove} onMouseLeave={() => setHandle(null)}>
@@ -313,6 +419,40 @@ export function BlockEditor({ value, onChange }: { value: string; onChange: (md:
       )}
 
       <EditorContent editor={editor} className="page" />
+
+      {wiki.open && editor && wikiItems.length > 0 && (
+        <div
+          ref={wikiListRef}
+          role="listbox"
+          aria-label="Link to page"
+          style={{ left: wiki.x + 24, top: wiki.y }}
+          className="absolute z-30 max-h-80 w-76 overflow-y-auto rounded-input border border-line2 bg-surface p-1 text-[13px] shadow-[0_8px_28px_rgb(0_0_0/0.16)] transition-[opacity,transform] duration-100 starting:translate-y-1 starting:opacity-0"
+        >
+          <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-ink3">Link to page</div>
+          {wikiItems.map((p, i) => (
+            <button
+              key={p.path}
+              type="button"
+              role="option"
+              aria-selected={i === wikiIndex}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                insertWiki(editor, wiki.range, p);
+              }}
+              onMouseEnter={() => setWiki((s) => ({ ...s, index: i }))}
+              className={`flex w-full items-center gap-2.5 rounded-chip px-2.5 py-1.5 text-left ${i === wikiIndex ? "bg-sunk" : ""}`}
+            >
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-[6px] border border-line bg-paper text-ink2">
+                <FileText size={14} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium leading-tight">{p.name}</span>
+                <span className="block truncate text-[11.5px] text-ink3">{pageFolder(vault, p, path)}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {slash.open && editor && items.length > 0 && (
         <div

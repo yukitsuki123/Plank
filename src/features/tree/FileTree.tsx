@@ -3,12 +3,11 @@ import * as Ctx from "@radix-ui/react-context-menu";
 import { ChevronRight, FileText, Folder, FolderOpen, Pencil, SquareKanban, Trash2, FilePlus, FolderPlus, PenTool } from "lucide-react";
 import { api, errText } from "../../lib/api";
 import type { NodeKind, TreeNode } from "../../lib/types";
-import { nodeContainer } from "../../lib/util";
 import { useApp } from "../../store/app";
 import { askConfirm } from "../../store/dialog";
 import { flushAll } from "../../store/flush";
 import { menuContent, menuDanger, menuItem, menuSep } from "../shell/menu";
-import { createIn, createSubPage } from "./actions";
+import { createIn } from "./actions";
 
 const DRAG = "application/x-plank-path";
 
@@ -17,9 +16,7 @@ async function removeNode(node: TreeNode) {
   const what =
     node.kind === "folder" || node.kind === "board"
       ? `“${node.name}” and everything inside it`
-      : node.kind === "note" && node.children.length > 0
-        ? `“${node.name}” and its sub-pages`
-        : `“${node.name}”`;
+      : `“${node.name}”`;
   const ok = await askConfirm(
     `Move ${what} to the trash?`,
     "It is moved to .kanban/trash inside your vault. Nothing is erased, and you can copy it back from there.",
@@ -39,15 +36,8 @@ async function moveTo(path: string, dir: string) {
   const app = useApp.getState();
   try {
     await flushAll(); // save open edits before the file changes place
-    const oldSub = await api.subpageFolder(path);
     const next = await api.moveEntry(path, dir);
-    if (next !== path) {
-      app.pathChanged(path, next);
-      if (oldSub) {
-        const newSub = await api.subpageFolder(next);
-        if (newSub) app.pathChanged(oldSub, newSub);
-      }
-    }
+    if (next !== path) app.pathChanged(path, next);
     app.toggleExpanded(dir, true);
     await app.refreshTree();
   } catch (e) {
@@ -68,8 +58,7 @@ function Row({ node, depth, parent }: { node: TreeNode; depth: number; parent: s
   const { view, expanded, toggleExpanded, openPath, pathChanged, refreshTree, notify } = useApp();
   const [renaming, setRenaming] = useState(false);
   const [over, setOver] = useState(false);
-  const container = nodeContainer(node);
-  const isDir = container !== null;
+  const isDir = node.kind === "folder" || node.kind === "board";
   const open = expanded.has(node.path);
   const selected = view.type !== "none" && view.path === node.path;
 
@@ -79,13 +68,8 @@ function Row({ node, depth, parent }: { node: TreeNode; depth: number; parent: s
     if (!v || v === node.name) return;
     try {
       await flushAll();
-      const oldSub = node.kind === "note" ? await api.subpageFolder(node.path) : null;
       const next = await api.renameEntry(node.path, v);
       pathChanged(node.path, next);
-      if (oldSub) {
-        const newSub = await api.subpageFolder(next);
-        if (newSub) pathChanged(oldSub, newSub);
-      }
       await refreshTree();
     } catch (e) {
       notify(errText(e));
@@ -99,7 +83,7 @@ function Row({ node, depth, parent }: { node: TreeNode; depth: number; parent: s
     if (!from) return;
     e.preventDefault();
     e.stopPropagation();
-    void moveTo(from, container ?? parent);
+    void moveTo(from, isDir ? node.path : parent);
   };
 
   return (
@@ -190,23 +174,6 @@ function Row({ node, depth, parent }: { node: TreeNode; depth: number; parent: s
                 <Ctx.Separator className={menuSep} />
               </>
             )}
-            {node.kind === "note" && (
-              <>
-                <Ctx.Item className={menuItem} onSelect={() => void createSubPage(node.path, "note")}>
-                  <FilePlus size={14} /> New sub-page
-                </Ctx.Item>
-                <Ctx.Item className={menuItem} onSelect={() => void createSubPage(node.path, "folder")}>
-                  <FolderPlus size={14} /> New folder
-                </Ctx.Item>
-                <Ctx.Item className={menuItem} onSelect={() => void createSubPage(node.path, "drawing")}>
-                  <PenTool size={14} /> New drawing
-                </Ctx.Item>
-                <Ctx.Item className={menuItem} onSelect={() => void createSubPage(node.path, "board")}>
-                  <SquareKanban size={14} /> New board
-                </Ctx.Item>
-                <Ctx.Separator className={menuSep} />
-              </>
-            )}
             <Ctx.Item className={menuItem} onSelect={() => setRenaming(true)}>
               <Pencil size={14} /> Rename
             </Ctx.Item>
@@ -219,7 +186,7 @@ function Row({ node, depth, parent }: { node: TreeNode; depth: number; parent: s
       {isDir && open && node.children.length > 0 && (
         <ul role="group">
           {node.children.map((c) => (
-            <Row key={c.path} node={c} depth={depth + 1} parent={container ?? node.path} />
+            <Row key={c.path} node={c} depth={depth + 1} parent={node.path} />
           ))}
         </ul>
       )}
