@@ -25,7 +25,7 @@ export default function App() {
   if (!inTauri) {
     return (
       <div className="flex h-full items-center justify-center p-10 text-center text-[14px] text-ink2">
-        Plank needs its desktop shell. Run <code className="mx-1 font-mono">npm run tauri dev</code>.
+        Plank needs its desktop shell. Run <code className="mx-1 font-mono">bun run tauri dev</code>.
       </div>
     );
   }

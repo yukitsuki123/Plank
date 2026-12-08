@@ -11,9 +11,10 @@ translucent panels.
 - The wallpaper is drawn on a fixed layer behind the app. If none is set, or the stored
   file is missing, a theme-aware gradient is used instead, so the app always looks normal.
 - That layer is blurred once with `filter: blur(...)`. Structural surfaces (resizable
-  panels, `bg-side`, `bg-paper`, `bg-surface`, `bg-sunk` and `dialog.sheet`) are just
-  translucent; they do not run `backdrop-filter` individually. This keeps the glass look
-  while avoiding dozens of GPU samples of the same large image.
+  panels, `bg-side`, `bg-paper`, `bg-surface`, `bg-sunk`) are just translucent; they do
+  not run `backdrop-filter` individually. A dialog gets one `backdrop-filter` so text
+  behind it cannot bleed through. This keeps the glass look while avoiding dozens of GPU
+  samples of the same large image.
 - Text, chips and the Excalidraw canvas are not blurred.
 - The blob URL for the wallpaper is cached for the life of the window, so toggling glass or
   changing blur/opacity does not read and decode the file again. Replacing the wallpaper
